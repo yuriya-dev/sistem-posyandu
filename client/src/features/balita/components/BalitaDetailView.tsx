@@ -764,37 +764,37 @@ export default function BalitaDetailView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto min-w-0">
+          <table className="w-full min-w-[920px] text-left border-collapse">
             <thead>
               <tr className="border-b border-gray-100 text-xs font-bold text-saas-muted uppercase tracking-wider">
-                <th className="pb-3">Tanggal Periksa</th>
-                <th className="pb-3">Usia Bulan</th>
-                <th className="pb-3">Berat (kg)</th>
-                <th className="pb-3">Tinggi (cm)</th>
-                <th className="pb-3">LKA</th>
-                <th className="pb-3">LiLA</th>
-                <th className="pb-3">BB/U</th>
-                <th className="pb-3">TB/U</th>
-                <th className="pb-3">BB/TB</th>
-                <th className="pb-3">Vit A</th>
-                <th className="pb-3">ASI Eksk.</th>
-                <th className="pb-3">Obat Cacing</th>
-                <th className="pb-3">Pemberian Lain</th>
-                <th className="pb-3 text-right">Aksi</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Tanggal Periksa</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Usia Bulan</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Berat (kg)</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Tinggi (cm)</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">LKA</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">LiLA</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">BB/U</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">TB/U</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">BB/TB</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Vit A</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">ASI Eksk.</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Obat Cacing</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Pemberian Lain</th>
+                <th className="pb-3 px-2.5 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody>
               {paginatedPemeriksaan.length > 0 ? (
                 paginatedPemeriksaan.map((exam) => (
                   <tr key={exam.id} className="border-b border-gray-50 last:border-b-0 text-xs text-saas-dark">
-                    <td className="py-4 font-bold">{formatTanggalIndonesia(exam.tanggalPeriksa)}</td>
-                    <td className="py-4 font-semibold">{exam.usiaBulan} Bulan</td>
-                    <td className="py-4 font-bold">{exam.beratBadan} kg</td>
-                    <td className="py-4 font-bold">{exam.tinggiBadan} cm</td>
-                    <td className="py-4 text-saas-muted">{exam.lingkarKepala ? `${exam.lingkarKepala} cm` : "-"}</td>
-                    <td className="py-4 text-saas-muted">{exam.lingkarLengan ? `${exam.lingkarLengan} cm` : "-"}</td>
-                    <td className="py-4">
+                    <td className="py-4 px-2.5 font-bold whitespace-nowrap">{formatTanggalIndonesia(exam.tanggalPeriksa)}</td>
+                    <td className="py-4 px-2.5 font-semibold whitespace-nowrap">{exam.usiaBulan} Bulan</td>
+                    <td className="py-4 px-2.5 font-bold whitespace-nowrap">{exam.beratBadan} kg</td>
+                    <td className="py-4 px-2.5 font-bold whitespace-nowrap">{exam.tinggiBadan} cm</td>
+                    <td className="py-4 px-2.5 text-saas-muted whitespace-nowrap">{exam.lingkarKepala ? `${exam.lingkarKepala} cm` : "-"}</td>
+                    <td className="py-4 px-2.5 text-saas-muted whitespace-nowrap">{exam.lingkarLengan ? `${exam.lingkarLengan} cm` : "-"}</td>
+                    <td className="py-4 px-2.5 whitespace-nowrap">
                       <span
                         className={`px-2 py-0.5 rounded-md font-bold ${
                           exam.statusBBU === "Normal"

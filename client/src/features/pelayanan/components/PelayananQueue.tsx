@@ -36,7 +36,7 @@ export default function PelayananQueue({
   const belumCount = currentTabPasiens.filter((p) => !p.isCheckedInCurrentPeriod).length;
 
   return (
-    <div className="bg-white rounded-card shadow-soft-card border border-gray-100/70 p-6 flex flex-col h-[600px] space-y-4">
+    <div className="bg-white rounded-card shadow-soft-card border border-gray-100/70 p-6 flex flex-col h-[520px] lg:h-auto lg:max-h-[calc(100vh-7rem)] lg:sticky lg:top-24 space-y-4">
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-sm text-saas-dark">

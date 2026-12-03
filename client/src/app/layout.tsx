@@ -13,10 +13,20 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "SIIP - Sistem Informasi Posyandu",
+  title: {
+    default: "SIIP - Sistem Informasi Posyandu",
+    template: "%s | SIIP",
+  },
   description: "Digitalisasi Pencatatan Tumbuh Kembang Anak & Pelayanan Lansia Mandiri — SIIP",
+  keywords: ["posyandu", "balita", "lansia", "stunting", "z-score", "imunisasi", "SIIP"],
   icons: {
     icon: "/logo.svg",
+  },
+  openGraph: {
+    title: "SIIP - Sistem Informasi Posyandu",
+    description: "Digitalisasi Pencatatan Tumbuh Kembang Anak & Pelayanan Lansia Mandiri — SIIP",
+    type: "website",
+    locale: "id_ID",
   },
 };
 
@@ -33,7 +43,7 @@ export default function RootLayout({
             __html: `
               try {
                 var theme = localStorage.getItem('posyandu_theme_preference');
-                var isDark = theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches) || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
                 if (isDark) {
                   document.documentElement.classList.add('dark');
                 } else {

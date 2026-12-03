@@ -24,11 +24,11 @@ export default function DashboardKpiGrid({
   perluFollowUpLansia,
 }: DashboardKpiGridProps) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       {/* Card 1: Total Balita Terdaftar */}
       <div
         onClick={() => onNavigate("Balita")}
-        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between h-36 sm:h-40 transition-all hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer group"
+        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-h-[9rem] sm:min-h-[10rem] min-w-0 transition-all hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer group"
       >
         <div className="flex items-start justify-between">
           <div>
@@ -56,7 +56,7 @@ export default function DashboardKpiGrid({
       {/* Card 2: Total Lansia Terdaftar */}
       <div
         onClick={() => onNavigate("Lansia")}
-        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between h-36 sm:h-40 transition-all hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer group"
+        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-h-[9rem] sm:min-h-[10rem] min-w-0 transition-all hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer group"
       >
         <div className="flex items-start justify-between">
           <div>
@@ -84,7 +84,7 @@ export default function DashboardKpiGrid({
       {/* Card 3: Balita Perlu Perhatian / Tindak Lanjut */}
       <div
         onClick={() => onNavigate("Balita")}
-        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between h-36 sm:h-40 transition-all hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer group"
+        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-h-[9rem] sm:min-h-[10rem] min-w-0 transition-all hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer group"
       >
         <div className="flex items-start justify-between">
           <div>
@@ -133,7 +133,7 @@ export default function DashboardKpiGrid({
       {/* Card 4: Lansia Berisiko PTM */}
       <div
         onClick={() => onNavigate("Lansia")}
-        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between h-36 sm:h-40 transition-all hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer group"
+        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs flex flex-col justify-between min-h-[9rem] sm:min-h-[10rem] min-w-0 transition-all hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer group"
       >
         <div className="flex items-start justify-between">
           <div>

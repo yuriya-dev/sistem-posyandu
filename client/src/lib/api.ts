@@ -183,6 +183,7 @@ async function request<T>(
   };
 
   const res = await fetch(`${BASE_URL}${path}`, {
+    cache: 'no-store',
     ...options,
     headers: { ...headers, ...(options.headers as Record<string, string> || {}) },
   });
@@ -307,16 +308,34 @@ export interface AktivitasKunjunganData {
 }
 
 export const dashboardApi = {
-  getSummary: (posyanduId: string) =>
-    request<ApiResponse<DashboardSummary>>(`/api/dashboard/${posyanduId}`),
+  getSummary: (posyanduId: string, bulan?: number, tahun?: number) => {
+    const params = new URLSearchParams();
+    if (bulan) params.set('bulan', String(bulan));
+    if (tahun) params.set('tahun', String(tahun));
+    const qs = params.toString();
+    return request<ApiResponse<DashboardSummary>>(`/api/dashboard/${posyanduId}${qs ? `?${qs}` : ''}`);
+  },
   getTrenGizi: (posyanduId: string, period: 'bulanan' | 'tahunan' = 'bulanan') =>
     request<ApiResponse<TrenGiziItem[]>>(`/api/dashboard/${posyanduId}/tren-gizi?period=${period}`),
-  getDistribusiKehadiran: (posyanduId: string, kategori?: string) =>
-    request<ApiResponse<DistribusiKehadiran[]>>(
-      `/api/dashboard/${posyanduId}/distribusi-kehadiran${kategori ? `?kategori=${kategori}` : ''}`
-    ),
-  getAktivitasKunjungan: (posyanduId: string) =>
-    request<ApiResponse<AktivitasKunjunganData>>(`/api/dashboard/${posyanduId}/aktivitas-kunjungan`),
+  getDistribusiKehadiran: (posyanduId: string, kategori?: string, bulan?: number, tahun?: number) => {
+    const params = new URLSearchParams();
+    if (kategori) params.set('kategori', kategori);
+    if (bulan) params.set('bulan', String(bulan));
+    if (tahun) params.set('tahun', String(tahun));
+    const qs = params.toString();
+    return request<ApiResponse<DistribusiKehadiran[]>>(
+      `/api/dashboard/${posyanduId}/distribusi-kehadiran${qs ? `?${qs}` : ''}`
+    );
+  },
+  getAktivitasKunjungan: (posyanduId: string, bulan?: number, tahun?: number) => {
+    const params = new URLSearchParams();
+    if (bulan) params.set('bulan', String(bulan));
+    if (tahun) params.set('tahun', String(tahun));
+    const qs = params.toString();
+    return request<ApiResponse<AktivitasKunjunganData>>(
+      `/api/dashboard/${posyanduId}/aktivitas-kunjungan${qs ? `?${qs}` : ''}`
+    );
+  },
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -643,6 +662,7 @@ export interface PeriodePelayanan {
   tanggal: string;
   status: 'AKTIF' | 'SELESAI';
   catatan?: string | null;
+  jumlahPemeriksaan?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -1246,3 +1266,168 @@ export const publicPuskesmasApi = {
 };
 
 
+
+// ─────────────────────────────────────────────────────────────
+// API: PORTAL DEVELOPER (ACC POSYANDU & PREVIEW DATA)
+// ─────────────────────────────────────────────────────────────
+export type PosyanduStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface DevInfo {
+  id: string;
+  nama: string;
+  username?: string | null;
+  email: string;
+  role: 'DEV';
+}
+
+export interface DevPosyanduItem {
+  id: string;
+  nama: string;
+  desa: string;
+  kecamatan: string;
+  alamat: string;
+  status: PosyanduStatus;
+  createdAt: string;
+  owner: {
+    id: string;
+    nama: string;
+    username?: string | null;
+    email: string;
+    createdAt: string;
+  } | null;
+  kaderCount: number;
+  balitaCount: number;
+  lansiaCount: number;
+  periodeCount: number;
+}
+
+export interface DevPosyanduPreview {
+  posyandu: {
+    id: string;
+    nama: string;
+    desa: string;
+    kecamatan: string;
+    alamat: string;
+    status: PosyanduStatus;
+    createdAt: string;
+  };
+  summary: {
+    totalKader: number;
+    totalBalita: number;
+    totalLansia: number;
+    totalPemeriksaanBalita: number;
+    totalPemeriksaanLansia: number;
+    totalPeriode: number;
+  };
+  kaders: Array<{
+    id: string;
+    nama: string;
+    username?: string | null;
+    email: string;
+    role: 'OWNER' | 'KADER';
+    isActive: boolean;
+    createdAt: string;
+  }>;
+  periodes: Array<{
+    id: string;
+    nama: string;
+    bulan: number;
+    tahun: number;
+    tanggal: string;
+    status: 'AKTIF' | 'SELESAI';
+  }>;
+  balitas: Array<{
+    id: string;
+    nama: string;
+    jenisKelamin: 'L' | 'P';
+    tanggalLahir: string;
+    namaIbu: string;
+    alamat: string;
+    latestExam: {
+      tanggalPeriksa: string;
+      usiaBulan: number;
+      beratBadan: number;
+      tinggiBadan: number;
+      statusBbU: string;
+      statusTbU: string;
+      statusBbTb: string;
+    } | null;
+  }>;
+  lansias: Array<{
+    id: string;
+    nama: string;
+    jenisKelamin: 'L' | 'P';
+    tanggalLahir: string;
+    rtRw: string;
+    riwayatHt: boolean;
+    riwayatDm: boolean;
+    latestExam: {
+      tanggalPeriksa: string;
+      beratBadan: number;
+      tinggiBadan: number;
+      tekananDarahSistol: number;
+      tekananDarahDiastol: number;
+      gulaDarahSewaktu: number;
+    } | null;
+  }>;
+}
+
+const DEV_TOKEN_KEY = 'posyandu_dev_token';
+
+export const getDevToken = (): string | null =>
+  typeof window !== 'undefined' ? localStorage.getItem(DEV_TOKEN_KEY) : null;
+
+export const setDevToken = (token: string): void => {
+  if (typeof window !== 'undefined') localStorage.setItem(DEV_TOKEN_KEY, token);
+};
+
+export const removeDevToken = (): void => {
+  if (typeof window !== 'undefined') localStorage.removeItem(DEV_TOKEN_KEY);
+};
+
+async function devRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getDevToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    cache: 'no-store',
+    ...options,
+    headers: { ...headers, ...(options.headers as Record<string, string> || {}) },
+  });
+
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json.message || `Request failed: ${res.status}`);
+  }
+  return json;
+}
+
+export const devApi = {
+  login: (emailOrUsername: string, password: string) =>
+    devRequest<ApiResponse<{ token: string; dev: DevInfo }>>('/api/dev/login', {
+      method: 'POST',
+      body: JSON.stringify({ emailOrUsername, password }),
+    }),
+
+  me: () => devRequest<ApiResponse<DevInfo>>('/api/dev/me'),
+
+  listPosyandu: () => devRequest<ApiResponse<DevPosyanduItem[]>>('/api/dev/posyandu'),
+
+  previewPosyandu: (id: string) =>
+    devRequest<ApiResponse<DevPosyanduPreview>>(`/api/dev/posyandu/${id}/preview`),
+
+  approvePosyandu: (id: string) =>
+    devRequest<ApiResponse<{ id: string; nama: string; status: PosyanduStatus }>>(
+      `/api/dev/posyandu/${id}/approve`,
+      { method: 'PATCH' }
+    ),
+
+  rejectPosyandu: (id: string) =>
+    devRequest<ApiResponse<{ id: string; nama: string; status: PosyanduStatus }>>(
+      `/api/dev/posyandu/${id}/reject`,
+      { method: 'PATCH' }
+    ),
+};

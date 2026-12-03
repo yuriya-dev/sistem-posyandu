@@ -12,8 +12,10 @@ import notificationRoutes from './modules/notification/notification.routes';
 import ownerRoutes from './modules/owner/owner.routes';
 import publicRoutes from './modules/public/public.routes';
 import periodeRoutes from './modules/periode/periode.routes';
+import devRoutes from './modules/dev/dev.routes';
 import { authenticate } from './shared/middlewares/auth.middleware';
 import { requireTenantAccess } from './shared/middlewares/tenant.middleware';
+import { auditActivityMiddleware } from './shared/middlewares/audit.middleware';
 import { errorHandler, notFound } from './shared/middlewares/error.middleware';
 
 const app = express();
@@ -36,6 +38,7 @@ app.use(
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(auditActivityMiddleware);
 
 // ─────────────────────────────────────────────────────────────
 // HEALTH CHECK
@@ -52,6 +55,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/posyandu', posyanduRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/owner', ownerRoutes);
+app.use('/api/dev', devRoutes);
 
 // Nested tenant routes - Dilindungi otentikasi JWT dan isolasi tenant (anti-IDOR)
 app.use('/api/posyandu/:posyanduId/balita', authenticate, requireTenantAccess, balitaRoutes);

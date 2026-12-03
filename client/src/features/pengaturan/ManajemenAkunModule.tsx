@@ -487,8 +487,8 @@ export default function ManajemenAkunModule({ posyanduId: propPosyanduId }: Mana
                       onChange={(e) => setNewMemberRole(e.target.value as "OWNER" | "KADER")}
                       className="w-full p-2 bg-white border border-gray-200 rounded-lg text-xs font-semibold focus:outline-none focus:border-saas-primary/50"
                     >
-                      <option value="KADER">Kader Anggota (Input Data)</option>
-                      <option value="OWNER">Kader Owner (Full Akses)</option>
+                      <option value="KADER">Operator (Input Data)</option>
+                      <option value="OWNER">Admin (Owner) (Full Akses)</option>
                     </select>
                   </div>
 
@@ -570,7 +570,7 @@ export default function ManajemenAkunModule({ posyanduId: propPosyanduId }: Mana
                               } disabled:cursor-not-allowed`}
                               title={isOwner ? "Klik untuk ubah Peran" : "Peran kader"}
                             >
-                              {isKaderOwner ? "Owner" : "Anggota"}
+                              {isKaderOwner ? "Admin (Owner)" : "Operator"}
                             </button>
                           </td>
 
@@ -634,7 +634,7 @@ export default function ManajemenAkunModule({ posyanduId: propPosyanduId }: Mana
             <div className="space-y-3 pt-2 text-saas-muted font-medium border-t border-gray-50">
               <div className="space-y-1">
                 <p className="font-bold text-saas-dark flex items-center gap-1.5">
-                  <Shield className="w-3.5 h-3.5 text-saas-primary" /> Kader Owner:
+                  <Shield className="w-3.5 h-3.5 text-saas-primary" /> Admin (Owner):
                 </p>
                 <p>
                   Akses administrasi penuh. Dapat edit profil posyandu dan mengelola akun kader lain.
@@ -643,7 +643,7 @@ export default function ManajemenAkunModule({ posyanduId: propPosyanduId }: Mana
 
               <div className="space-y-1">
                 <p className="font-bold text-saas-dark flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-gray-500" /> Kader Anggota:
+                  <Lock className="w-3.5 h-3.5 text-gray-500" /> Operator:
                 </p>
                 <p>
                   Akses operasional lapangan. Dapat input data Balita/Lansia, pencatatan periksa bulanan, dan melihat statistik dashboard.
@@ -748,8 +748,8 @@ export default function ManajemenAkunModule({ posyanduId: propPosyanduId }: Mana
                     disabled={editingKader.id === user?.id}
                     className="w-full pl-10 pr-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-saas-dark focus:outline-none focus:border-saas-primary focus:bg-white transition-all disabled:opacity-50 disabled:cursor-not-allowed appearance-none"
                   >
-                    <option value="KADER">Anggota Kader (Akses Operasional Lapangan)</option>
-                    <option value="OWNER">Kader Owner (Akses Administrasi Penuh)</option>
+                    <option value="KADER">Operator (Akses Operasional Lapangan)</option>
+                    <option value="OWNER">Admin (Owner) (Akses Administrasi Penuh)</option>
                   </select>
                   <Shield className="absolute left-3 top-3 w-4 h-4 text-saas-muted" />
                 </div>

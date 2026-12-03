@@ -125,9 +125,9 @@ export default function DashboardCharts({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
       {/* Tren Status Gizi Balita (Recharts & WHO Z-Score) */}
-      <div className="bg-white rounded-card shadow-soft-card border border-gray-100/70 p-6 lg:col-span-2">
+      <div className="bg-white rounded-card shadow-soft-card border border-gray-100/70 p-6 xl:col-span-2 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
             <h3 className="font-bold text-base text-saas-dark flex items-center gap-2">

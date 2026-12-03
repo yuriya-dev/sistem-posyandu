@@ -41,9 +41,29 @@ import { DashboardSkeleton } from "../../components/Skeleton";
 import { clientDataCache } from "../../lib/dataCache";
 
 
+const NAMA_BULAN_DASHBOARD = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
+
 export default function DashboardModule({ searchQuery, onNavigate, posyanduId, activePeriode }: DashboardModuleProps) {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<"Semua" | "Balita" | "Lansia">("Semua");
+
+  const nowDash = new Date();
+  const [selectedBulan, setSelectedBulan] = useState<number>(
+    activePeriode?.bulan ?? nowDash.getMonth() + 1
+  );
+  const [selectedTahun, setSelectedTahun] = useState<number>(
+    activePeriode?.tahun ?? nowDash.getFullYear()
+  );
+
+  useEffect(() => {
+    if (activePeriode) {
+      setSelectedBulan(activePeriode.bulan);
+      setSelectedTahun(activePeriode.tahun);
+    }
+  }, [activePeriode]);
 
   // ── API state ──────────────────────────────────────────────
   const [summary, setSummary] = useState<DashboardSummary | null>(() => {
@@ -73,7 +93,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
   const fetchAktivitas = () => {
     setIsAktivitasLoading(true);
     dashboardApi
-      .getAktivitasKunjungan(posyanduId)
+      .getAktivitasKunjungan(posyanduId, selectedBulan, selectedTahun)
       .then((res) => {
         if (res.success && res.data) {
           setAktivitasData(res.data);
@@ -85,7 +105,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
 
   useEffect(() => {
     fetchAktivitas();
-  }, [posyanduId, activePeriode]);
+  }, [posyanduId, selectedBulan, selectedTahun]);
 
   // ── Action Menu & Detail Modals ──
   const [showDetailAktivitas, setShowDetailAktivitas] = useState(false);
@@ -168,7 +188,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
   }, [posyanduId, trenPeriod]);
 
   const fetchSummary = () => {
-    const dashCacheKey = `dash_summary_${posyanduId}`;
+    const dashCacheKey = `dash_summary_${posyanduId}_${selectedTahun}_${selectedBulan}`;
     const cached = clientDataCache.get<DashboardSummary>(dashCacheKey);
     if (cached) {
       setSummary(cached);
@@ -178,7 +198,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
     }
 
     dashboardApi
-      .getSummary(posyanduId)
+      .getSummary(posyanduId, selectedBulan, selectedTahun)
       .then((res) => {
         if (res.success) {
           setSummary(res.data);
@@ -191,11 +211,11 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
 
   useEffect(() => {
     fetchSummary();
-  }, [posyanduId, activePeriode]);
+  }, [posyanduId, selectedBulan, selectedTahun]);
 
   useEffect(() => {
-    const targetMonth = activePeriode ? activePeriode.bulan : (new Date().getMonth() + 1);
-    const targetYear = activePeriode ? activePeriode.tahun : new Date().getFullYear();
+    const targetMonth = selectedBulan;
+    const targetYear = selectedTahun;
 
     Promise.all([
       balitaApi.getAll(posyanduId),
@@ -239,13 +259,13 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
         setDbPasiens([...balitas, ...lansias]);
       })
       .catch(console.error);
-  }, [posyanduId, activePeriode]);
+  }, [posyanduId, selectedBulan, selectedTahun]);
 
   // Fetch Distribusi Kehadiran RT/RW (Poin 20)
   useEffect(() => {
     setIsDistribusiLoading(true);
     dashboardApi
-      .getDistribusiKehadiran(posyanduId)
+      .getDistribusiKehadiran(posyanduId, undefined, selectedBulan, selectedTahun)
       .then((res) => {
         if (res.success && res.data) {
           setDistribusiKehadiran(res.data);
@@ -253,7 +273,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
       })
       .catch(console.error)
       .finally(() => setIsDistribusiLoading(false));
-  }, [posyanduId]);
+  }, [posyanduId, selectedBulan, selectedTahun]);
 
   // ── Riwayat Pelayanan Periode Aktif (untuk KPI Perlu Tindak Lanjut & Follow-Up) ──
   const [riwayatLogs, setRiwayatLogs] = useState<ItemRiwayat[]>(() => {
@@ -279,8 +299,8 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
 
   useEffect(() => {
     if (!posyanduId) return;
-    const targetM = activePeriode ? String(activePeriode.bulan).padStart(2, "0") : String(new Date().getMonth() + 1).padStart(2, "0");
-    const targetY = activePeriode ? String(activePeriode.tahun) : String(new Date().getFullYear());
+    const targetM = String(selectedBulan).padStart(2, "0");
+    const targetY = String(selectedTahun);
     const cacheKey = `laporan_logs_${posyanduId}_${targetM}_${targetY}`;
     const cached = clientDataCache.get<ItemRiwayat[]>(cacheKey);
 
@@ -301,7 +321,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
       })
       .catch(console.error)
       .finally(() => setIsRiwayatLoading(false));
-  }, [posyanduId, activePeriode]);
+  }, [posyanduId, selectedBulan, selectedTahun]);
 
   const { perluTindakLanjutBalita, perluFollowUpLansia } = useMemo(() => {
     const balitaLogs = riwayatLogs.filter((l) => l.tipe === "Balita");
@@ -789,6 +809,33 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 font-normal">
             Pemantauan pertumbuhan balita dan status kesehatan lansia tingkat posyandu.
           </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            aria-label="Filter Bulan Dashboard"
+            value={selectedBulan}
+            onChange={(e) => setSelectedBulan(Number(e.target.value))}
+            className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-600 cursor-pointer"
+          >
+            {NAMA_BULAN_DASHBOARD.map((namaBulan, idx) => (
+              <option key={namaBulan} value={idx + 1}>
+                {namaBulan}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter Tahun Dashboard"
+            value={selectedTahun}
+            onChange={(e) => setSelectedTahun(Number(e.target.value))}
+            className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-600 cursor-pointer"
+          >
+            {Array.from({ length: 5 }, (_, i) => nowDash.getFullYear() - 2 + i).map((yr) => (
+              <option key={yr} value={yr}>
+                {yr}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 

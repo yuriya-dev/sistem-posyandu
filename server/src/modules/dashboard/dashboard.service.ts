@@ -6,8 +6,17 @@ export const dashboardService = {
   /**
    * Mengambil semua metrik ringkasan untuk satu posyandu (FR-05 sd FR-09).
    */
-  async getSummary(posyanduId: string) {
-    return cacheService.getOrSet(`dashboard:summary:${posyanduId}`, async () => {
+  async getSummary(posyanduId: string, bulan?: number, tahun?: number) {
+    const cacheKey = `dashboard:summary:${posyanduId}:${bulan ?? 'all'}:${tahun ?? 'all'}`;
+    return cacheService.getOrSet(cacheKey, async () => {
+      const dateRange =
+        bulan && tahun
+          ? {
+              gte: new Date(Date.UTC(tahun, bulan - 1, 1)),
+              lt: new Date(Date.UTC(tahun, bulan, 1)),
+            }
+          : undefined;
+
       const [
         totalBalita,
         totalLansia,
@@ -18,13 +27,19 @@ export const dashboardService = {
         prisma.balita.count({ where: { posyanduId } }),
         prisma.lansia.count({ where: { posyanduId } }),
         prisma.pemeriksaanBalita.findMany({
-          where: { balita: { posyanduId } },
+          where: {
+            balita: { posyanduId },
+            ...(dateRange ? { tanggalPeriksa: dateRange } : {}),
+          },
           orderBy: { tanggalPeriksa: 'desc' },
           take: 10,
           include: { balita: { select: { nama: true, tanggalLahir: true } } },
         }),
         prisma.pemeriksaanLansia.findMany({
-          where: { lansia: { posyanduId } },
+          where: {
+            lansia: { posyanduId },
+            ...(dateRange ? { tanggalPeriksa: dateRange } : {}),
+          },
           orderBy: { tanggalPeriksa: 'desc' },
           take: 10,
           include: { lansia: { select: { nama: true, tanggalLahir: true } } },
@@ -35,15 +50,27 @@ export const dashboardService = {
         }),
       ]);
 
-      const balitasLatestExam = await prisma.$queryRaw<
-        Array<{ status_bb_u: string; status_tb_u: string; status_bb_tb: string }>
-      >`
-        SELECT DISTINCT ON (pb.balita_id) pb.status_bb_u, pb.status_tb_u, pb.status_bb_tb
-        FROM pemeriksaan_balita pb
-        INNER JOIN balita b ON b.id = pb.balita_id
-        WHERE b.posyandu_id = ${posyanduId}
-        ORDER BY pb.balita_id, pb.tanggal_periksa DESC
-      `;
+      const balitasLatestExam = dateRange
+        ? await prisma.$queryRaw<
+            Array<{ status_bb_u: string; status_tb_u: string; status_bb_tb: string }>
+          >`
+            SELECT DISTINCT ON (pb.balita_id) pb.status_bb_u, pb.status_tb_u, pb.status_bb_tb
+            FROM pemeriksaan_balita pb
+            INNER JOIN balita b ON b.id = pb.balita_id
+            WHERE b.posyandu_id = ${posyanduId}
+              AND pb.tanggal_periksa >= ${dateRange.gte}
+              AND pb.tanggal_periksa < ${dateRange.lt}
+            ORDER BY pb.balita_id, pb.tanggal_periksa DESC
+          `
+        : await prisma.$queryRaw<
+            Array<{ status_bb_u: string; status_tb_u: string; status_bb_tb: string }>
+          >`
+            SELECT DISTINCT ON (pb.balita_id) pb.status_bb_u, pb.status_tb_u, pb.status_bb_tb
+            FROM pemeriksaan_balita pb
+            INNER JOIN balita b ON b.id = pb.balita_id
+            WHERE b.posyandu_id = ${posyanduId}
+            ORDER BY pb.balita_id, pb.tanggal_periksa DESC
+          `;
 
       const statusGiziSummary = balitasLatestExam.reduce(
         (acc, exam) => {
@@ -230,8 +257,9 @@ export const dashboardService = {
   /**
    * Poin 20: Agregasi distribusi kehadiran per RT/RW (menggantikan mockup)
    */
-  async getDistribusiKehadiran(posyanduId: string, kategori?: string) {
-    const rawData = await cacheService.getOrSet(`dashboard:kehadiran:${posyanduId}`, async () => {
+  async getDistribusiKehadiran(posyanduId: string, kategori?: string, bulan?: number, tahun?: number) {
+    const cacheKey = `dashboard:kehadiran:${posyanduId}:${tahun ?? 'active'}-${bulan ?? 'active'}`;
+    const rawData = await cacheService.getOrSet(cacheKey, async () => {
       // Fetch semua Balita & Lansia
       const [balitas, lansias] = await Promise.all([
         prisma.balita.findMany({
@@ -244,18 +272,26 @@ export const dashboardService = {
         }),
       ]);
 
-      const activePeriode = await prisma.periodePelayanan.findFirst({
-        where: { posyanduId, status: 'AKTIF' },
-        orderBy: { tanggal: 'desc' },
-      });
+      const activePeriode =
+        bulan && tahun
+          ? null
+          : await prisma.periodePelayanan.findFirst({
+              where: { posyanduId, status: 'AKTIF' },
+              orderBy: { tanggal: 'desc' },
+            });
 
       const now = new Date();
-      const targetMonth = activePeriode ? activePeriode.bulan : (now.getMonth() + 1);
-      const targetYear = activePeriode ? activePeriode.tahun : now.getFullYear();
+      const targetMonth = bulan ?? (activePeriode ? activePeriode.bulan : (now.getMonth() + 1));
+      const targetYear = tahun ?? (activePeriode ? activePeriode.tahun : now.getFullYear());
+      const startDate = new Date(Date.UTC(targetYear, targetMonth - 1, 1));
+      const endDate = new Date(Date.UTC(targetYear, targetMonth, 1));
 
-      // Fetch pemeriksaan Balita pada periode aktif
+      // Fetch pemeriksaan Balita pada periode target
       const balitaExams = await prisma.pemeriksaanBalita.findMany({
-        where: { balita: { posyanduId } },
+        where: {
+          balita: { posyanduId },
+          tanggalPeriksa: { gte: startDate, lt: endDate },
+        },
         orderBy: { tanggalPeriksa: 'desc' },
         distinct: ['balitaId'],
         select: {
@@ -265,9 +301,12 @@ export const dashboardService = {
         },
       });
 
-      // Fetch pemeriksaan Lansia pada periode aktif
+      // Fetch pemeriksaan Lansia pada periode target
       const lansiaExams = await prisma.pemeriksaanLansia.findMany({
-        where: { lansia: { posyanduId } },
+        where: {
+          lansia: { posyanduId },
+          tanggalPeriksa: { gte: startDate, lt: endDate },
+        },
         orderBy: { tanggalPeriksa: 'desc' },
         distinct: ['lansiaId'],
         select: {
@@ -402,13 +441,29 @@ export const dashboardService = {
   /**
    * Agregasi Aktivitas Kunjungan (Balita Selesai, Lansia Selesai, Belum Mengisi Data beserta daftar pasien)
    */
-  async getAktivitasKunjungan(posyanduId: string) {
-    return cacheService.getOrSet(`dashboard:aktivitas:${posyanduId}`, async () => {
+  async getAktivitasKunjungan(posyanduId: string, bulan?: number, tahun?: number) {
+    const cacheKey = `dashboard:aktivitas:${posyanduId}:${tahun ?? 'active'}-${bulan ?? 'active'}`;
+    return cacheService.getOrSet(cacheKey, async () => {
+      const activePeriode =
+        bulan && tahun
+          ? null
+          : await prisma.periodePelayanan.findFirst({
+              where: { posyanduId, status: 'AKTIF' },
+              orderBy: { tanggal: 'desc' },
+            });
+
+      const now = new Date();
+      const targetMonth = bulan ?? (activePeriode ? activePeriode.bulan : (now.getMonth() + 1));
+      const targetYear = tahun ?? (activePeriode ? activePeriode.tahun : now.getFullYear());
+      const startDate = new Date(Date.UTC(targetYear, targetMonth - 1, 1));
+      const endDate = new Date(Date.UTC(targetYear, targetMonth, 1));
+
       const [balitas, lansias] = await Promise.all([
       prisma.balita.findMany({
         where: { posyanduId },
         include: {
           pemeriksaans: {
+            where: { tanggalPeriksa: { gte: startDate, lt: endDate } },
             orderBy: { tanggalPeriksa: 'desc' },
             take: 1,
           },
@@ -418,6 +473,7 @@ export const dashboardService = {
         where: { posyanduId },
         include: {
           pemeriksaans: {
+            where: { tanggalPeriksa: { gte: startDate, lt: endDate } },
             orderBy: { tanggalPeriksa: 'desc' },
             take: 1,
           },
@@ -457,15 +513,6 @@ export const dashboardService = {
       tanggalPeriksa?: string | null;
       detailPemeriksaan?: string | null;
     }> = [];
-
-    const activePeriode = await prisma.periodePelayanan.findFirst({
-      where: { posyanduId, status: 'AKTIF' },
-      orderBy: { tanggal: 'desc' },
-    });
-
-    const now = new Date();
-    const targetMonth = activePeriode ? activePeriode.bulan : (now.getMonth() + 1);
-    const targetYear = activePeriode ? activePeriode.tahun : now.getFullYear();
 
     balitas.forEach((b) => {
       const birthDate = new Date(b.tanggalLahir);

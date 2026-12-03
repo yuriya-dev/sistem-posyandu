@@ -15,6 +15,7 @@ export interface SessionLogsTableProps {
   onEditLog: (log: SessionLog) => void;
   onDeleteLog: (log: SessionLog) => void;
   onNavigate?: (menu: string, patientId?: string) => void;
+  isReadOnly?: boolean;
 }
 
 export default function SessionLogsTable({
@@ -27,6 +28,7 @@ export default function SessionLogsTable({
   onEditLog,
   onDeleteLog,
   onNavigate,
+  isReadOnly = false,
 }: SessionLogsTableProps) {
   const filteredSessionLogs = sessionLogs.filter((log) => log.tipe === activeTab);
   const totalSessionPages = Math.ceil(filteredSessionLogs.length / sessionLimit) || 1;
@@ -73,7 +75,20 @@ export default function SessionLogsTable({
                     key={log.id}
                     className="border-b border-gray-50 last:border-b-0 text-xs text-saas-dark hover:bg-gray-50/50 transition-colors"
                   >
-                    <td className="py-3.5 font-bold">{log.nama}</td>
+                    <td className="py-3.5 font-bold">
+                      {onNavigate && log.pasienId ? (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(log.tipe, log.pasienId)}
+                          className="text-left font-bold text-saas-dark hover:text-saas-primary hover:underline cursor-pointer"
+                          title={`Lihat profil ${log.nama}`}
+                        >
+                          {log.nama}
+                        </button>
+                      ) : (
+                        log.nama
+                      )}
+                    </td>
                     <td className="py-3.5 text-saas-muted font-semibold">
                       <span
                         className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
@@ -102,11 +117,15 @@ export default function SessionLogsTable({
                       <ActionMenu
                         alignDirection={idx < 2 ? "bottom" : "top"}
                         items={[
-                          {
-                            label: "Edit Record",
-                            icon: <Edit2 className="w-4 h-4 text-amber-600" />,
-                            onClick: () => onEditLog(log),
-                          },
+                          ...(!isReadOnly
+                            ? [
+                                {
+                                  label: "Edit Record",
+                                  icon: <Edit2 className="w-4 h-4 text-amber-600" />,
+                                  onClick: () => onEditLog(log),
+                                },
+                              ]
+                            : []),
                           ...(onNavigate && log.pasienId
                             ? [
                                 {
@@ -116,7 +135,7 @@ export default function SessionLogsTable({
                                 },
                               ]
                             : []),
-                          ...(log.pasienId
+                          ...(!isReadOnly && log.pasienId
                             ? [
                                 {
                                   label: "Hapus Record",

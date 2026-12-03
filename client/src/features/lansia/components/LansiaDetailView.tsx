@@ -585,18 +585,18 @@ export default function LansiaDetailView({
           <table className="w-full text-left border-collapse min-w-[880px]">
             <thead>
               <tr className="border-b border-gray-100 text-xs font-bold text-saas-muted uppercase tracking-wider">
-                <th className="pb-3">Tanggal Periksa</th>
-                <th className="pb-3">Berat (kg)</th>
-                <th className="pb-3">Tinggi (cm)</th>
-                <th className="pb-3">IMT</th>
-                <th className="pb-3">Tekanan Darah</th>
-                <th className="pb-3">GDS</th>
-                <th className="pb-3">Kolesterol</th>
-                <th className="pb-3">Asam Urat</th>
-                <th className="pb-3">Lingkar Perut</th>
-                <th className="pb-3">Keluhan</th>
-                <th className="pb-3">Tindakan</th>
-                <th className="pb-3 text-right">Aksi</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Tanggal Periksa</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Berat (kg)</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Tinggi (cm)</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">IMT</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Tekanan Darah</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">GDS</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Kolesterol</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Asam Urat</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Lingkar Perut</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Keluhan</th>
+                <th className="pb-3 px-2.5 whitespace-nowrap">Tindakan</th>
+                <th className="pb-3 px-2.5 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody>

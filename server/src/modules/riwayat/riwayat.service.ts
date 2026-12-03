@@ -1181,7 +1181,7 @@ export const riwayatService = {
     // ─────────────────────────────────────────────────────────────
     // HEADER KOP SURAT RESMI POSYANDU (Sesuai Standar Register)
     // ─────────────────────────────────────────────────────────────
-    const rawPosName = posyandu.nama.toUpperCase().replace(/^POSYANDUs+/i, '').trim();
+    const rawPosName = posyandu.nama.toUpperCase().replace(/^POSYANDU\s+/i, '').trim();
     const judulRegister = isLansiaOnly
       ? `REGISTER POSYANDU LANSIA ${rawPosName}`
       : isBalitaOnly

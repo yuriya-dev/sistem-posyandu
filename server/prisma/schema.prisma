@@ -15,13 +15,14 @@ datasource db {
 // POSYANDU
 // ─────────────────────────────────────────────────────────────
 model Posyandu {
-  id         String   @id @default(uuid())
+  id         String         @id @default(uuid())
   nama       String
   desa       String
   kecamatan  String
   alamat     String
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  status     PosyanduStatus @default(APPROVED)
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
 
   // Relations
   kaders        Kader[]
@@ -60,6 +61,28 @@ model Kader {
 enum Role {
   OWNER
   KADER
+}
+
+enum PosyanduStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ─────────────────────────────────────────────────────────────
+// DEVELOPER (TERPISAH DARI KADER / POSYANDU)
+// ─────────────────────────────────────────────────────────────
+model DevUser {
+  id        String   @id @default(uuid())
+  nama      String
+  username  String?  @unique
+  email     String   @unique
+  password  String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("dev_user")
 }
 
 // ─────────────────────────────────────────────────────────────

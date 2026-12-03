@@ -84,18 +84,18 @@ export default function DashboardVisitsTable({
       });
   }, [distribusiKehadiran, currentTab]);
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
       {/* Kunjungan Terakhir Table */}
-      <div className="bg-white rounded-card shadow-soft-card border border-gray-100/70 p-6 lg:col-span-2">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 w-full">
-          <div>
+      <div className="bg-white rounded-card shadow-soft-card border border-gray-100/70 p-6 xl:col-span-2 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 w-full min-w-0">
+          <div className="min-w-0">
             <h3 className="font-bold text-base text-saas-dark flex items-center gap-2">
               Riwayat Antrean &amp; Kunjungan Terkini
             </h3>
             <p className="text-xs text-saas-muted mt-0.5">Umpan aktivitas pemeriksaan pelayanan posyandu terbaru</p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center flex-wrap gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => onNavigate("Riwayat")}

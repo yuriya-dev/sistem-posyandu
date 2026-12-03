@@ -89,6 +89,7 @@ html.dark .bg-white\/80 {
 
 /* Subtle / Secondary Backgrounds */
 html.dark .bg-gray-50,
+html.dark .bg-gray-50\/30,
 html.dark .bg-gray-50\/40,
 html.dark .bg-gray-50\/50,
 html.dark .bg-gray-50\/60,
@@ -96,10 +97,15 @@ html.dark .bg-gray-50\/70,
 html.dark .bg-gray-50\/80,
 html.dark .bg-gray-100,
 html.dark .bg-gray-100\/50,
+html.dark .bg-gray-100\/60,
 html.dark .bg-gray-100\/80,
 html.dark .bg-gray-100\/90,
 html.dark .bg-gray-200,
-html.dark .bg-gray-200\/50 {
+html.dark .bg-gray-200\/50,
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-100,
+html.dark .bg-slate-200\/80 {
   background-color: #1A2333 !important;
 }
 
@@ -151,6 +157,7 @@ html.dark .border-gray-200\/80,
 html.dark .border-gray-300,
 html.dark .border-slate-100,
 html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
 html.dark .border-slate-300 {
   border-color: #1E293B !important;
 }
@@ -212,9 +219,11 @@ html.dark .bg-teal-50\/60 {
   background-color: rgba(20, 184, 166, 0.15) !important;
 }
 html.dark .border-teal-100,
-html.dark .border-teal-200 {
+html.dark .border-teal-200,
+html.dark .border-teal-200\/80 {
   border-color: rgba(20, 184, 166, 0.3) !important;
 }
+html.dark .text-teal-700,
 html.dark .text-teal-800,
 html.dark .text-teal-900 {
   color: #5EEAD4 !important;
@@ -231,10 +240,46 @@ html.dark .border-emerald-100,
 html.dark .border-emerald-200 {
   border-color: rgba(16, 185, 129, 0.3) !important;
 }
+html.dark .text-emerald-700,
 html.dark .text-emerald-800,
 html.dark .text-emerald-900,
 html.dark .text-emerald-950 {
   color: #6EE7B7 !important;
+}
+
+html.dark .bg-sky-50,
+html.dark .bg-sky-50\/50,
+html.dark .bg-sky-100,
+html.dark .bg-cyan-50,
+html.dark .bg-cyan-50\/50,
+html.dark .bg-cyan-100 {
+  background-color: rgba(14, 165, 233, 0.15) !important;
+}
+html.dark .border-sky-100,
+html.dark .border-sky-200,
+html.dark .border-cyan-100,
+html.dark .border-cyan-200 {
+  border-color: rgba(14, 165, 233, 0.3) !important;
+}
+html.dark .text-sky-700,
+html.dark .text-sky-800,
+html.dark .text-cyan-700,
+html.dark .text-cyan-800 {
+  color: #7DD3FC !important;
+}
+
+html.dark .bg-violet-50,
+html.dark .bg-violet-50\/50,
+html.dark .bg-violet-100 {
+  background-color: rgba(139, 92, 246, 0.15) !important;
+}
+html.dark .border-violet-100,
+html.dark .border-violet-200 {
+  border-color: rgba(139, 92, 246, 0.3) !important;
+}
+html.dark .text-violet-700,
+html.dark .text-violet-800 {
+  color: #C4B5FD !important;
 }
 
 html.dark .bg-indigo-50,
@@ -262,6 +307,7 @@ html.dark .border-amber-200,
 html.dark .border-amber-300 {
   border-color: rgba(245, 158, 11, 0.35) !important;
 }
+html.dark .text-amber-700,
 html.dark .text-amber-800,
 html.dark .text-amber-900,
 html.dark .text-amber-950 {
@@ -285,6 +331,7 @@ html.dark .border-red-200 {
 html.dark .text-rose-800,
 html.dark .text-rose-900,
 html.dark .text-rose-950,
+html.dark .text-red-600,
 html.dark .text-red-700,
 html.dark .text-red-800 {
   color: #FDA4AF !important;

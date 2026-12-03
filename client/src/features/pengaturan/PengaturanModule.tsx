@@ -397,7 +397,7 @@ function AkunSection() {
               )}
               <p className="text-xs text-saas-muted">{user?.email}</p>
               <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[10px] font-bold border border-teal-100">
-                {user?.role === "OWNER" ? "Pengelola (Owner)" : "Kader"}
+                {user?.role === "OWNER" ? "Admin (Owner)" : "Operator"}
               </span>
             </div>
           </div>

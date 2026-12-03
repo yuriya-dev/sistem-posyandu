@@ -5,18 +5,25 @@ import { Request, Response, NextFunction } from 'express';
  * Harus didaftarkan sebagai middleware terakhir di app.ts.
  */
 export const errorHandler = (
-  err: Error,
+  err: Error & { statusCode?: number },
   req: Request,
   res: Response,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _next: NextFunction
 ): void => {
-  console.error(`[${new Date().toISOString()}] ERROR:`, err.stack);
+  const statusCode =
+    err.statusCode && err.statusCode >= 400 && err.statusCode < 600
+      ? err.statusCode
+      : 500;
 
-  res.status(500).json({
+  if (statusCode >= 500) {
+    console.error(`[${new Date().toISOString()}] ERROR:`, err.stack);
+  }
+
+  res.status(statusCode).json({
     success: false,
-    message: 'Terjadi kesalahan pada server',
-    ...(process.env.NODE_ENV === 'development' && { error: err.message }),
+    message: statusCode < 500 ? err.message : 'Terjadi kesalahan pada server',
+    ...(process.env.NODE_ENV === 'development' && statusCode >= 500 && { error: err.message }),
   });
 };
 

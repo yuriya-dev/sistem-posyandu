@@ -298,6 +298,25 @@ async function main() {
   }
   console.log('✅ 25 Lansia beserta riwayat pemeriksaan bulanan berhasil dibuat.');
 
+  // 7. Buat / Update Akun Developer Default
+  const devPassword = await bcrypt.hash(process.env.DEV_SEED_PASSWORD || 'SIIPUPB123', 12);
+  await prisma.devUser.upsert({
+    where: { email: 'dev@siip.id' },
+    update: {
+      nama: 'Developer SIIP',
+      username: 'developer',
+      isActive: true,
+    },
+    create: {
+      nama: 'Developer SIIP',
+      username: 'developer',
+      email: 'dev@siip.id',
+      password: devPassword,
+      isActive: true,
+    },
+  });
+  console.log('✅ Akun Developer dibuat: dev@siip.id (username: developer)');
+
   console.log('🎉 Selesai! Data demo siap digunakan.');
 }
 

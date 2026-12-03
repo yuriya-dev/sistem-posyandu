@@ -13,132 +13,142 @@ export interface AppNotification {
 export const notificationService = {
   /**
    * Sync and retrieve notifications from Database for a specific Posyandu
+   * Optimized with parallel Promise.all queries, in-memory Set dedup, and batch createMany/deleteMany.
    */
   async getNotifications(posyanduId: string): Promise<{
     notifications: AppNotification[];
     unreadCount: number;
   }> {
-    const posyandu = await prisma.posyandu.findUnique({
-      where: { id: posyanduId },
-      select: { nama: true },
-    });
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+    const [posyandu, alertBalita, alertLansia, activePeriode, existingNotifs] = await Promise.all([
+      prisma.posyandu.findUnique({
+        where: { id: posyanduId },
+        select: { nama: true },
+      }),
+      prisma.pemeriksaanBalita.findMany({
+        where: {
+          balita: { posyanduId },
+          OR: [
+            { statusBbU: { in: ['SK', 'K'] } },
+            { statusTbU: { in: ['SP', 'P'] } },
+            { statusBbTb: { in: ['SK', 'G'] } },
+          ],
+        },
+        take: 5,
+        orderBy: { tanggalPeriksa: 'desc' },
+        include: {
+          balita: {
+            select: { nama: true, namaIbu: true },
+          },
+        },
+      }),
+      prisma.pemeriksaanLansia.findMany({
+        where: {
+          lansia: { posyanduId },
+          OR: [
+            { tekananDarahSistol: { gte: 140 } },
+            { gulaDarahSewaktu: { gte: 200 } },
+          ],
+        },
+        take: 5,
+        orderBy: { tanggalPeriksa: 'desc' },
+        include: {
+          lansia: {
+            select: { nama: true, rtRw: true },
+          },
+        },
+      }),
+      prisma.periodePelayanan.findFirst({
+        where: { posyanduId, status: 'AKTIF' },
+        orderBy: { tanggal: 'desc' },
+      }),
+      prisma.notification.findMany({
+        where: { posyanduId },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
 
     if (!posyandu) {
       return { notifications: [], unreadCount: 0 };
     }
 
-    // 1. Sync Balita Peringatan Gizi
-    const alertBalita = await prisma.pemeriksaanBalita.findMany({
-      where: {
-        balita: { posyanduId },
-        OR: [
-          { statusBbU: { in: ['SK', 'K'] } },
-          { statusTbU: { in: ['SP', 'P'] } },
-          { statusBbTb: { in: ['SK', 'G'] } },
-        ],
-      },
-      take: 5,
-      orderBy: { tanggalPeriksa: 'desc' },
-      include: {
-        balita: {
-          select: { nama: true, namaIbu: true },
-        },
-      },
-    });
+    const existingTitles = new Set(existingNotifs.map((n) => n.title));
+    const hasExpired = existingNotifs.some((n) => n.createdAt < sevenDaysAgo);
 
+    const toCreate: Array<{
+      posyanduId: string;
+      title: string;
+      message: string;
+      type: string;
+      category: string;
+      createdAt?: Date;
+    }> = [];
+
+    // 1. Sync Balita Peringatan Gizi
     for (const pem of alertBalita) {
       if (!pem.balita) continue;
       const title = `Peringatan Gizi: ${pem.balita.nama}`;
-      const existing = await prisma.notification.findFirst({
-        where: { posyanduId, title },
-      });
+      if (existingTitles.has(title)) continue;
+      existingTitles.add(title);
 
-      if (!existing) {
-        const issues: string[] = [];
-        if (pem.statusBbU === 'SK' || pem.statusBbU === 'K') {
-          issues.push(`BB/U: ${pem.statusBbU === 'SK' ? 'Sangat Kurang' : 'Kurang'}`);
-        }
-        if (pem.statusTbU === 'SP' || pem.statusTbU === 'P') {
-          issues.push(`TB/U: ${pem.statusTbU === 'SP' ? 'Sangat Pendek (Stunting)' : 'Pendek'}`);
-        }
-        if (pem.statusBbTb === 'SK' || pem.statusBbTb === 'G') {
-          issues.push(`BB/TB: ${pem.statusBbTb === 'SK' ? 'Gizi Buruk' : 'Gizi Kurang'}`);
-        }
-
-        await prisma.notification.create({
-          data: {
-            posyanduId,
-            title,
-            message: `Usia ${pem.usiaBulan} bln (Ibu ${pem.balita.namaIbu || '-'}). Status: ${issues.join(', ')}. Butuh perhatian gizi.`,
-            type: 'DANGER',
-            category: 'balita',
-            createdAt: pem.tanggalPeriksa,
-          },
-        });
+      const issues: string[] = [];
+      if (pem.statusBbU === 'SK' || pem.statusBbU === 'K') {
+        issues.push(`BB/U: ${pem.statusBbU === 'SK' ? 'Sangat Kurang' : 'Kurang'}`);
       }
+      if (pem.statusTbU === 'SP' || pem.statusTbU === 'P') {
+        issues.push(`TB/U: ${pem.statusTbU === 'SP' ? 'Sangat Pendek (Stunting)' : 'Pendek'}`);
+      }
+      if (pem.statusBbTb === 'SK' || pem.statusBbTb === 'G') {
+        issues.push(`BB/TB: ${pem.statusBbTb === 'SK' ? 'Gizi Buruk' : 'Gizi Kurang'}`);
+      }
+
+      toCreate.push({
+        posyanduId,
+        title,
+        message: `Usia ${pem.usiaBulan} bln (Ibu ${pem.balita.namaIbu || '-'}). Status: ${issues.join(', ')}. Butuh perhatian gizi.`,
+        type: 'DANGER',
+        category: 'balita',
+        createdAt: pem.tanggalPeriksa,
+      });
     }
 
     // 2. Sync Lansia Peringatan Kesehatan
-    const alertLansia = await prisma.pemeriksaanLansia.findMany({
-      where: {
-        lansia: { posyanduId },
-        OR: [
-          { tekananDarahSistol: { gte: 140 } },
-          { gulaDarahSewaktu: { gte: 200 } },
-        ],
-      },
-      take: 5,
-      orderBy: { tanggalPeriksa: 'desc' },
-      include: {
-        lansia: {
-          select: { nama: true, rtRw: true },
-        },
-      },
-    });
-
     for (const pem of alertLansia) {
       if (!pem.lansia) continue;
       const title = `Peringatan Kesehatan: ${pem.lansia.nama}`;
-      const existing = await prisma.notification.findFirst({
-        where: { posyanduId, title },
-      });
+      if (existingTitles.has(title)) continue;
+      existingTitles.add(title);
 
-      if (!existing) {
-        const issues: string[] = [];
-        if (pem.tekananDarahSistol >= 140) {
-          issues.push(`TD: ${pem.tekananDarahSistol}/${pem.tekananDarahDiastol} mmHg (Hipertensi)`);
-        }
-        if (pem.gulaDarahSewaktu && Number(pem.gulaDarahSewaktu) >= 200) {
-          issues.push(`Gula Darah: ${pem.gulaDarahSewaktu} mg/dL (Tinggi)`);
-        }
-
-        await prisma.notification.create({
-          data: {
-            posyanduId,
-            title,
-            message: `RT/RW ${pem.lansia.rtRw || '-'}. Hasil periksa: ${issues.join(' | ')}. Berikan rujukan/konsultasi.`,
-            type: 'WARNING',
-            category: 'lansia',
-            createdAt: pem.tanggalPeriksa,
-          },
-        });
+      const issues: string[] = [];
+      if (pem.tekananDarahSistol >= 140) {
+        issues.push(`TD: ${pem.tekananDarahSistol}/${pem.tekananDarahDiastol} mmHg (Hipertensi)`);
       }
+      if (pem.gulaDarahSewaktu && Number(pem.gulaDarahSewaktu) >= 200) {
+        issues.push(`Gula Darah: ${pem.gulaDarahSewaktu} mg/dL (Tinggi)`);
+      }
+
+      toCreate.push({
+        posyanduId,
+        title,
+        message: `RT/RW ${pem.lansia.rtRw || '-'}. Hasil periksa: ${issues.join(' | ')}. Berikan rujukan/konsultasi.`,
+        type: 'WARNING',
+        category: 'lansia',
+        createdAt: pem.tanggalPeriksa,
+      });
     }
 
     // 3. Ensure System Connected Notification
     const sysTitle = `Terhubung ke ${posyandu.nama}`;
-    const existingSys = await prisma.notification.findFirst({
-      where: { posyanduId, title: sysTitle },
-    });
-    if (!existingSys) {
-      await prisma.notification.create({
-        data: {
-          posyanduId,
-          title: sysTitle,
-          message: `Data tersinkronisasi otomatis dengan server PostgreSQL database.`,
-          type: 'INFO',
-          category: 'system',
-        },
+    if (!existingTitles.has(sysTitle)) {
+      existingTitles.add(sysTitle);
+      toCreate.push({
+        posyanduId,
+        title: sysTitle,
+        message: `Data tersinkronisasi otomatis dengan server PostgreSQL database.`,
+        type: 'INFO',
+        category: 'system',
       });
     }
 
@@ -152,53 +162,44 @@ export const notificationService = {
     ];
     const currentMonthName = monthNames[currentMonth - 1];
 
-    const activePeriode = await prisma.periodePelayanan.findFirst({
-      where: { posyanduId, status: 'AKTIF' },
-      orderBy: { tanggal: 'desc' },
-    });
-
     if (!activePeriode || activePeriode.bulan !== currentMonth || activePeriode.tahun !== currentYear) {
       const monthTitle = `Pergantian Bulan: Kelola Periode ${currentMonthName} ${currentYear}`;
-      const existingMonthNotif = await prisma.notification.findFirst({
-        where: { posyanduId, title: monthTitle },
-      });
-
-      if (!existingMonthNotif) {
-        await prisma.notification.create({
-          data: {
-            posyanduId,
-            title: monthTitle,
-            message: `Telah memasuki bulan ${currentMonthName} ${currentYear}. Harap buka atau kelola Periode Pelayanan Posyandu untuk bulan ini.`,
-            type: 'WARNING',
-            category: 'system',
-          },
+      if (!existingTitles.has(monthTitle)) {
+        existingTitles.add(monthTitle);
+        toCreate.push({
+          posyanduId,
+          title: monthTitle,
+          message: `Telah memasuki bulan ${currentMonthName} ${currentYear}. Harap buka atau kelola Periode Pelayanan Posyandu untuk bulan ini.`,
+          type: 'WARNING',
+          category: 'system',
         });
       }
     }
 
+    // 5. Execute deleteMany & createMany in parallel only if needed
+    const mutations: Promise<unknown>[] = [];
+    if (hasExpired) {
+      mutations.push(
+        prisma.notification.deleteMany({
+          where: { posyanduId, createdAt: { lt: sevenDaysAgo } },
+        })
+      );
+    }
+    if (toCreate.length > 0) {
+      mutations.push(prisma.notification.createMany({ data: toCreate }));
+    }
 
-    // 5. Otomatis hapus notifikasi yang usianya melebihi 7 hari
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    await prisma.notification.deleteMany({
-      where: {
-        posyanduId,
-        createdAt: { lt: sevenDaysAgo },
-      },
-    });
+    let finalRows = existingNotifs.filter((n) => n.createdAt >= sevenDaysAgo);
+    if (mutations.length > 0) {
+      await Promise.all(mutations);
+      finalRows = await prisma.notification.findMany({
+        where: { posyanduId },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
 
-    // Fetch all notifications from DB
-    const dbNotifications = await prisma.notification.findMany({
-      where: { posyanduId },
-      orderBy: { createdAt: 'desc' },
-      take: 30,
-    });
-
-    const unreadCount = await prisma.notification.count({
-      where: { posyanduId, isRead: false },
-    });
-
-    const notifications: AppNotification[] = dbNotifications.map((n) => ({
+    const unreadCount = finalRows.filter((n) => !n.isRead).length;
+    const notifications: AppNotification[] = finalRows.slice(0, 30).map((n) => ({
       id: n.id,
       title: n.title,
       message: n.message,
