@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import PageHelmet from "../../components/PageHelmet";
 import { lansiaApi, PeriodePelayanan } from "../../lib/api";
@@ -13,7 +14,7 @@ import toast from "react-hot-toast";
 import { calculateAgeInYears } from "../pelayanan/types";
 import { Lansia, PemeriksaanLansia } from "./types";
 import LansiaListTable from "./components/LansiaListTable";
-import LansiaDetailView from "./components/LansiaDetailView";
+const LansiaDetailView = dynamic(() => import("./components/LansiaDetailView"), { ssr: false });
 import LansiaAddForm from "./components/LansiaAddForm";
 import LansiaModals from "./components/LansiaModals";
 

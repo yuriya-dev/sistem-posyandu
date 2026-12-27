@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import PageHelmet from "../../components/PageHelmet";
 import { hitungStatusBbU, hitungStatusTbU, hitungStatusBbTb, convertStatusBbUToCode, convertStatusTbUToCode, convertStatusBbTbToCode } from "../../lib/zScoreCalculator";
@@ -14,7 +15,7 @@ import { clientDataCache } from "../../lib/dataCache";
 import { Balita, PemeriksaanBalita } from "./types";
 import { calculateAgeInMonths } from "../pelayanan/types";
 import BalitaListTable from "./components/BalitaListTable";
-import BalitaDetailView from "./components/BalitaDetailView";
+const BalitaDetailView = dynamic(() => import("./components/BalitaDetailView"), { ssr: false });
 import BalitaAddForm from "./components/BalitaAddForm";
 import BalitaModals from "./components/BalitaModals";
 

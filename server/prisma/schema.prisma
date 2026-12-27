@@ -55,6 +55,7 @@ model Kader {
   // Relations
   posyandu Posyandu @relation(fields: [posyanduId], references: [id], onDelete: Cascade)
 
+  @@index([posyanduId])
   @@map("kader")
 }
 
@@ -105,6 +106,7 @@ model Balita {
   posyandu     Posyandu           @relation(fields: [posyanduId], references: [id], onDelete: Cascade)
   pemeriksaans PemeriksaanBalita[]
 
+  @@index([posyanduId])
   @@map("balita")
 }
 
@@ -134,6 +136,8 @@ model PemeriksaanBalita {
   // Relations
   balita Balita @relation(fields: [balitaId], references: [id], onDelete: Cascade)
 
+  @@index([balitaId, tanggalPeriksa])
+  @@index([tanggalPeriksa])
   @@map("pemeriksaan_balita")
 }
 
@@ -162,6 +166,7 @@ model Lansia {
   posyandu     Posyandu            @relation(fields: [posyanduId], references: [id], onDelete: Cascade)
   pemeriksaans PemeriksaanLansia[]
 
+  @@index([posyanduId])
   @@map("lansia")
 }
 
@@ -186,6 +191,8 @@ model PemeriksaanLansia {
   // Relations
   lansia Lansia @relation(fields: [lansiaId], references: [id], onDelete: Cascade)
 
+  @@index([lansiaId, tanggalPeriksa])
+  @@index([tanggalPeriksa])
   @@map("pemeriksaan_lansia")
 }
 
@@ -240,6 +247,8 @@ model Notification {
 
   posyandu Posyandu @relation(fields: [posyanduId], references: [id], onDelete: Cascade)
 
+  @@index([posyanduId, createdAt])
+  @@index([posyanduId, isRead])
   @@map("notification")
 }
 
@@ -258,6 +267,7 @@ model AuditLog {
 
   posyandu Posyandu? @relation(fields: [posyanduId], references: [id], onDelete: SetNull)
 
+  @@index([posyanduId, createdAt])
   @@map("audit_log")
 }
 
@@ -278,6 +288,8 @@ model PeriodePelayanan {
 
   posyandu    Posyandu      @relation(fields: [posyanduId], references: [id], onDelete: Cascade)
 
+  @@index([posyanduId, status])
+  @@index([posyanduId, tanggal])
   @@map("periode_pelayanan")
 }
 

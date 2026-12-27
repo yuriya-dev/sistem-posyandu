@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { formatTanggalIndonesia, formatTanggalInput } from "../../lib/dateUtils";
 import { riwayatApi, ItemRiwayat, balitaApi, lansiaApi, PeriodePelayanan } from "@/lib/api";
 import { SearchIndex } from "../../lib/searchIndex";
@@ -15,9 +16,9 @@ import {
 } from "../../lib/zScoreCalculator";
 import PageHelmet from "@/components/PageHelmet";
 import RiwayatFilterBar from "./components/RiwayatFilterBar";
-import RiwayatTrendChart from "./components/RiwayatTrendChart";
+const RiwayatTrendChart = dynamic(() => import("./components/RiwayatTrendChart"), { ssr: false });
 import RiwayatTable from "./components/RiwayatTable";
-import RiwayatDetailModal from "./components/RiwayatDetailModal";
+const RiwayatDetailModal = dynamic(() => import("./components/RiwayatDetailModal"), { ssr: false });
 import RiwayatModals from "./components/RiwayatModals";
 
 

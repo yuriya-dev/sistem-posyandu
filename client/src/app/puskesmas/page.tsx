@@ -3,6 +3,7 @@
 import * as XLSX from "xlsx";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ChevronRight,
@@ -26,7 +27,8 @@ import { SearchIndex } from "@/lib/searchIndex";
 import LaporanFilterCard from "@/features/laporan/components/LaporanFilterCard";
 import BalitaLaporanView from "@/features/laporan/components/BalitaLaporanView";
 import LansiaLaporanView from "@/features/laporan/components/LansiaLaporanView";
-import PuskesmasParticipantModal, { ParticipantHistoryItem } from "./components/PuskesmasParticipantModal";
+import type { ParticipantHistoryItem } from "./components/PuskesmasParticipantModal";
+const PuskesmasParticipantModal = dynamic(() => import("./components/PuskesmasParticipantModal"), { ssr: false });
 import PuskesmasPreviewModal from "./components/PuskesmasPreviewModal";
 import { LaporanSkeleton } from "@/components/Skeleton";
 import {

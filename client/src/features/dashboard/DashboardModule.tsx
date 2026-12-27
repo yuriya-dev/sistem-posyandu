@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import {
   dashboardApi,
   DashboardSummary,
@@ -24,7 +25,7 @@ import { hitungStatusBbU, hitungStatusTbU, hitungStatusBbTb, hitungIMT } from ".
 import { useAuth } from "../../contexts/AuthContext";
 import { Kunjungan, Pasien } from "./types";
 import DashboardKpiGrid from "./components/DashboardKpiGrid";
-import DashboardCharts from "./components/DashboardCharts";
+const DashboardCharts = dynamic(() => import("./components/DashboardCharts"), { ssr: false });
 import DashboardVisitsTable from "./components/DashboardVisitsTable";
 import DashboardExamModal from "./components/DashboardExamModal";
 import DashboardActivityModal from "./components/DashboardActivityModal";
