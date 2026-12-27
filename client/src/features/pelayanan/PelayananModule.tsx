@@ -1024,7 +1024,7 @@ export default function PelayananModule({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* KOLOM KIRI: Cari & Pilih Warga */}
         <PelayananQueue
           activeTab={activeTab}
@@ -1048,7 +1048,7 @@ export default function PelayananModule({
         {/* KOLOM KANAN: Formulir Input Pemeriksaan */}
         <div
           ref={formRef}
-          className="bg-white rounded-card shadow-soft-card border border-gray-100/70 p-6 lg:col-span-2 h-[600px] overflow-y-auto flex flex-col justify-between"
+          className="bg-white rounded-card shadow-soft-card border border-gray-100/70 p-6 lg:col-span-2 min-h-[520px] flex flex-col justify-between"
         >
           {!selectedPasien ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-3">
@@ -1252,7 +1252,7 @@ export default function PelayananModule({
                   </fieldset>
 
                   {!isReadOnly && (
-                    <div className="sticky -bottom-6 -mx-6 px-6 py-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-t border-gray-100 dark:border-slate-800 flex justify-end z-10">
+                    <div className="pt-4 border-t border-gray-100 dark:border-slate-800 flex justify-end">
                       <button
                         type="submit"
                         disabled={isSubmitting}
