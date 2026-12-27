@@ -10,6 +10,14 @@ export interface AppNotification {
   category: 'balita' | 'lansia' | 'system';
 }
 
+function formatTanggalSingkat(date: Date): string {
+  return date.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 export const notificationService = {
   /**
    * Sync and retrieve notifications from Database for a specific Posyandu
@@ -33,14 +41,14 @@ export const notificationService = {
           OR: [
             { statusBbU: { in: ['SK', 'K'] } },
             { statusTbU: { in: ['SP', 'P'] } },
-            { statusBbTb: { in: ['SK', 'G'] } },
+            { statusBbTb: { in: ['SK', 'K', 'G'] } },
           ],
         },
-        take: 5,
+        take: 20,
         orderBy: { tanggalPeriksa: 'desc' },
         include: {
           balita: {
-            select: { nama: true, namaIbu: true },
+            select: { id: true, nama: true, namaIbu: true },
           },
         },
       }),
@@ -49,14 +57,15 @@ export const notificationService = {
           lansia: { posyanduId },
           OR: [
             { tekananDarahSistol: { gte: 140 } },
+            { tekananDarahDiastol: { gte: 90 } },
             { gulaDarahSewaktu: { gte: 200 } },
           ],
         },
-        take: 5,
+        take: 20,
         orderBy: { tanggalPeriksa: 'desc' },
         include: {
           lansia: {
-            select: { nama: true, rtRw: true },
+            select: { id: true, nama: true, rtRw: true },
           },
         },
       }),
@@ -74,8 +83,16 @@ export const notificationService = {
       return { notifications: [], unreadCount: 0 };
     }
 
-    const existingTitles = new Set(existingNotifs.map((n) => n.title));
-    const hasExpired = existingNotifs.some((n) => n.createdAt < sevenDaysAgo);
+    const isLegacySystemNotif = (n: { title: string; message: string }) =>
+      n.title.startsWith('Terhubung ke ') || n.message.includes('PostgreSQL');
+
+    const activeExistingNotifs = existingNotifs.filter(
+      (n) => n.createdAt >= sevenDaysAgo && !isLegacySystemNotif(n)
+    );
+    const existingTitles = new Set(activeExistingNotifs.map((n) => n.title));
+    const hasExpiredOrLegacy = existingNotifs.some(
+      (n) => n.createdAt < sevenDaysAgo || isLegacySystemNotif(n)
+    );
 
     const toCreate: Array<{
       posyanduId: string;
@@ -83,13 +100,16 @@ export const notificationService = {
       message: string;
       type: string;
       category: string;
-      createdAt?: Date;
     }> = [];
 
-    // 1. Sync Balita Peringatan Gizi
+    // 1. Sync Balita Peringatan Gizi / Tumbuh Kembang (maks 5 balita unik terbaru)
+    const seenBalitaIds = new Set<string>();
     for (const pem of alertBalita) {
-      if (!pem.balita) continue;
-      const title = `Peringatan Gizi: ${pem.balita.nama}`;
+      if (!pem.balita || seenBalitaIds.has(pem.balita.id)) continue;
+      seenBalitaIds.add(pem.balita.id);
+      if (seenBalitaIds.size > 5) break;
+
+      const title = `Tindak Lanjut Balita: ${pem.balita.nama}`;
       if (existingTitles.has(title)) continue;
       existingTitles.add(title);
 
@@ -100,29 +120,38 @@ export const notificationService = {
       if (pem.statusTbU === 'SP' || pem.statusTbU === 'P') {
         issues.push(`TB/U: ${pem.statusTbU === 'SP' ? 'Sangat Pendek (Stunting)' : 'Pendek'}`);
       }
-      if (pem.statusBbTb === 'SK' || pem.statusBbTb === 'G') {
-        issues.push(`BB/TB: ${pem.statusBbTb === 'SK' ? 'Gizi Buruk' : 'Gizi Kurang'}`);
+      if (pem.statusBbTb === 'SK' || pem.statusBbTb === 'K' || pem.statusBbTb === 'G') {
+        const labelBbTb =
+          pem.statusBbTb === 'SK'
+            ? 'Gizi Buruk (Sangat Kurus)'
+            : pem.statusBbTb === 'K'
+              ? 'Gizi Kurang (Kurus)'
+              : 'Gizi Lebih (Gemuk)';
+        issues.push(`BB/TB: ${labelBbTb}`);
       }
 
       toCreate.push({
         posyanduId,
         title,
-        message: `Usia ${pem.usiaBulan} bln (Ibu ${pem.balita.namaIbu || '-'}). Status: ${issues.join(', ')}. Butuh perhatian gizi.`,
+        message: `Usia ${pem.usiaBulan} bln (Ibu ${pem.balita.namaIbu || '-'}), periksa ${formatTanggalSingkat(pem.tanggalPeriksa)}. Status: ${issues.join(', ')}. Perlu tindak lanjut gizi.`,
         type: 'DANGER',
         category: 'balita',
-        createdAt: pem.tanggalPeriksa,
       });
     }
 
-    // 2. Sync Lansia Peringatan Kesehatan
+    // 2. Sync Lansia Peringatan Kesehatan (maks 5 lansia unik terbaru)
+    const seenLansiaIds = new Set<string>();
     for (const pem of alertLansia) {
-      if (!pem.lansia) continue;
-      const title = `Peringatan Kesehatan: ${pem.lansia.nama}`;
+      if (!pem.lansia || seenLansiaIds.has(pem.lansia.id)) continue;
+      seenLansiaIds.add(pem.lansia.id);
+      if (seenLansiaIds.size > 5) break;
+
+      const title = `Tindak Lanjut Lansia: ${pem.lansia.nama}`;
       if (existingTitles.has(title)) continue;
       existingTitles.add(title);
 
       const issues: string[] = [];
-      if (pem.tekananDarahSistol >= 140) {
+      if (pem.tekananDarahSistol >= 140 || pem.tekananDarahDiastol >= 90) {
         issues.push(`TD: ${pem.tekananDarahSistol}/${pem.tekananDarahDiastol} mmHg (Hipertensi)`);
       }
       if (pem.gulaDarahSewaktu && Number(pem.gulaDarahSewaktu) >= 200) {
@@ -132,27 +161,13 @@ export const notificationService = {
       toCreate.push({
         posyanduId,
         title,
-        message: `RT/RW ${pem.lansia.rtRw || '-'}. Hasil periksa: ${issues.join(' | ')}. Berikan rujukan/konsultasi.`,
+        message: `RT/RW ${pem.lansia.rtRw || '-'}, periksa ${formatTanggalSingkat(pem.tanggalPeriksa)}. Hasil: ${issues.join(' | ')}. Perlu rujukan/konsultasi.`,
         type: 'WARNING',
         category: 'lansia',
-        createdAt: pem.tanggalPeriksa,
       });
     }
 
-    // 3. Ensure System Connected Notification
-    const sysTitle = `Terhubung ke ${posyandu.nama}`;
-    if (!existingTitles.has(sysTitle)) {
-      existingTitles.add(sysTitle);
-      toCreate.push({
-        posyanduId,
-        title: sysTitle,
-        message: `Data tersinkronisasi otomatis dengan server PostgreSQL database.`,
-        type: 'INFO',
-        category: 'system',
-      });
-    }
-
-    // 4. Check Periode Pelayanan & Month Change Notification
+    // 3. Check Periode Pelayanan & Month Change Notification
     const now = new Date();
     const currentMonth = now.getMonth() + 1;
     const currentYear = now.getFullYear();
@@ -176,12 +191,19 @@ export const notificationService = {
       }
     }
 
-    // 5. Execute deleteMany & createMany in parallel only if needed
+    // 4. Execute deleteMany & createMany in parallel only if needed
     const mutations: Promise<unknown>[] = [];
-    if (hasExpired) {
+    if (hasExpiredOrLegacy) {
       mutations.push(
         prisma.notification.deleteMany({
-          where: { posyanduId, createdAt: { lt: sevenDaysAgo } },
+          where: {
+            posyanduId,
+            OR: [
+              { createdAt: { lt: sevenDaysAgo } },
+              { title: { startsWith: 'Terhubung ke ' } },
+              { message: { contains: 'PostgreSQL' } },
+            ],
+          },
         })
       );
     }
@@ -189,16 +211,15 @@ export const notificationService = {
       mutations.push(prisma.notification.createMany({ data: toCreate }));
     }
 
-    let finalRows = existingNotifs.filter((n) => n.createdAt >= sevenDaysAgo);
+    let finalRows = activeExistingNotifs;
     if (mutations.length > 0) {
       await Promise.all(mutations);
       finalRows = await prisma.notification.findMany({
-        where: { posyanduId },
+        where: { posyanduId, createdAt: { gte: sevenDaysAgo } },
         orderBy: { createdAt: 'desc' },
       });
     }
 
-    const unreadCount = finalRows.filter((n) => !n.isRead).length;
     const notifications: AppNotification[] = finalRows.slice(0, 30).map((n) => ({
       id: n.id,
       title: n.title,
@@ -208,6 +229,7 @@ export const notificationService = {
       isRead: n.isRead,
       category: n.category as 'balita' | 'lansia' | 'system',
     }));
+    const unreadCount = notifications.filter((n) => !n.isRead).length;
 
     return { notifications, unreadCount };
   },

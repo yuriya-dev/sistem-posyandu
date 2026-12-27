@@ -308,17 +308,13 @@ export default function AppShell({ activeMenu, children }: AppShellProps) {
         setIsLoadingNotifications(true);
       }
       const res = await notificationApi.getNotifications(posyanduId);
-      // Filter out notifications older than 7 days
-      const now = new Date();
-      const validNotifications = res.notifications.filter((n) => {
-        const d = new Date(n.createdAt);
-        return (now.getTime() - d.getTime()) / (1000 * 3600 * 24) <= 7;
-      });
+      const validNotifications = res.notifications;
+      const nextUnreadCount = validNotifications.filter((n) => !n.isRead).length;
       setNotifications(validNotifications);
-      setUnreadCount(res.unreadCount);
+      setUnreadCount(nextUnreadCount);
       clientDataCache.set(notifCacheKey, {
         notifications: validNotifications,
-        unreadCount: res.unreadCount,
+        unreadCount: nextUnreadCount,
       });
     } catch (err) {
       console.error("Gagal memuat notifikasi:", err);
