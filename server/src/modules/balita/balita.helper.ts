@@ -1,11 +1,10 @@
+import { bulanPenuh } from '../../shared/utils/screening';
 /**
  * Menghitung usia dalam bulan dari tanggal lahir ke tanggal referensi.
  * Digunakan saat input pemeriksaan Balita (BR-05).
  */
 export function hitungUsiaBulan(tanggalLahir: Date, tanggalReferensi: Date = new Date()): number {
-  const tahun = tanggalReferensi.getFullYear() - tanggalLahir.getFullYear();
-  const bulan = tanggalReferensi.getMonth() - tanggalLahir.getMonth();
-  return tahun * 12 + bulan;
+  return bulanPenuh(tanggalLahir, tanggalReferensi);
 }
 
 /**

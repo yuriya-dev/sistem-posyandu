@@ -819,7 +819,7 @@ export default function BalitaDetailView({
                     <td className="py-4">
                       <span
                         className={`px-2 py-0.5 rounded-md font-bold ${
-                          exam.statusBBTB === "Normal"
+                          exam.statusBBTB === "Gizi Baik"
                             ? "bg-trend-successBg text-trend-successText"
                             : "bg-trend-dangerBg text-trend-dangerText"
                         }`}

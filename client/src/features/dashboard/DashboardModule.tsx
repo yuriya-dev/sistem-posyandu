@@ -1,5 +1,7 @@
 "use client";
 
+import { convertStatusBbUToCode, convertStatusTbUToCode, convertStatusBbTbToCode } from '../../lib/zScoreCalculator';
+import { adultStatus, bulanPenuh } from '../../lib/screening';
 import { useState, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -331,17 +333,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
     // Balita: Indikator masalah / perlu tindak lanjut (SP/P, SK/K, G/L)
     const balitaAttentionMap = new Set<string>();
     balitaLogs.forEach((l) => {
-      const hasMasalah =
-        l.statusTbU === "SP" ||
-        l.statusTbU === "P" ||
-        l.statusBbTb === "SK" ||
-        l.statusBbTb === "K" ||
-        l.statusBbTb === "G" ||
-        l.statusBbTb === "L" ||
-        l.statusBbU === "SK" ||
-        l.statusBbU === "K";
-
-      if (hasMasalah) {
+      if (l.statusType === 'warning') {
         balitaAttentionMap.add(l.pasienId || l.nama);
       }
     });
@@ -358,7 +350,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
       const jk = (log.jenisKelamin || "").toUpperCase().startsWith("P") ? "P" : "L";
 
       const isHt = sistol >= 140 || diastol >= 90;
-      const isGds = gds >= 140;
+      const isGds = gds >= 140 || (gds > 0 && gds < 70);
       const isKolTinggi = kol >= 200;
       const isAuTinggi = au > (jk === "P" ? 6.0 : 7.0);
       const isObesitasSentral = lp > (jk === "P" ? 80 : 90);
@@ -389,24 +381,10 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
     const lansiaLogs = riwayatLogs.filter((l) => l.tipe === "Lansia");
 
     balitaLogs.forEach((l) => {
-      let alasan = "";
-      let tingkat: "bahaya" | "waspada" = "waspada";
+      const alasan = l.statusType === 'warning' ? l.status : '';
+      const tingkat = l.statusTbU === 'SP' || l.statusBbTb === 'SK' || l.statusBbU === 'SK' ? 'bahaya' : 'waspada';
 
-      if (l.statusTbU === "SP") {
-        alasan = "Sangat Pendek (Indikasi Stunting Berat)";
-        tingkat = "bahaya";
-      } else if (l.statusTbU === "P") {
-        alasan = "Pendek (Indikasi Stunting)";
-        tingkat = "waspada";
-      } else if (l.statusBbTb === "SK" || l.statusBbU === "SK") {
-        alasan = "Gizi Buruk / Bawah Garis Merah (BGM)";
-        tingkat = "bahaya";
-      } else if (l.statusBbTb === "K" || l.statusBbU === "K") {
-        alasan = "Gizi Kurang (Perlu Konseling PMT)";
-        tingkat = "waspada";
-      }
-
-      if (alasan && !list.some((item) => item.nama === l.nama)) {
+      if (alasan && !list.some((item) => item.id === (l.pasienId || l.id))) {
         list.push({
           id: l.pasienId || l.id,
           nama: l.nama,
@@ -419,28 +397,11 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
     });
 
     lansiaLogs.forEach((l) => {
-      const sistol = Number(l.tekananDarahSistol || 0);
-      const diastol = Number(l.tekananDarahDiastol || 0);
-      const gds = Number(l.gulaDarahSewaktu || 0);
+      const result = adultStatus(l);
+      const alasan = result.warning ? result.status : '';
+      const tingkat = result.priority ? 'bahaya' : 'waspada';
 
-      let alasan = "";
-      let tingkat: "bahaya" | "waspada" = "waspada";
-
-      if (sistol >= 160 || diastol >= 100) {
-        alasan = `Hipertensi Derajat 2 (${sistol}/${diastol} mmHg)`;
-        tingkat = "bahaya";
-      } else if (sistol >= 140 || diastol >= 90) {
-        alasan = `Hipertensi Derajat 1 (${sistol}/${diastol} mmHg)`;
-        tingkat = "waspada";
-      } else if (gds >= 200) {
-        alasan = `Gula Darah Tinggi (${gds} mg/dL)`;
-        tingkat = "bahaya";
-      } else if (gds >= 140) {
-        alasan = `Gula Darah Waspada (${gds} mg/dL)`;
-        tingkat = "waspada";
-      }
-
-      if (alasan && !list.some((item) => item.nama === l.nama)) {
+      if (alasan && !list.some((item) => item.id === (l.pasienId || l.id))) {
         list.push({
           id: l.pasienId || l.id,
           nama: l.nama,
@@ -627,11 +588,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
 
   // Helper Hitung Usia (Bulan)
   const calculateAgeInMonths = (birthDateStr: string, refDate: Date = new Date()): number => {
-    const birth = new Date(birthDateStr);
-    let months = (refDate.getFullYear() - birth.getFullYear()) * 12;
-    months -= birth.getMonth();
-    months += refDate.getMonth();
-    return months <= 0 ? 0 : months;
+    return bulanPenuh(new Date(birthDateStr), refDate);
   };
 
   useEffect(() => {
@@ -647,7 +604,7 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
       setExamTBU(hitungStatusTbU(tb, usia, jk as "L" | "P"));
     }
     if (!isNaN(bb) && bb > 0 && !isNaN(tb) && tb > 0) {
-      setExamBBTB(hitungStatusBbTb(bb, tb, jk as "L" | "P"));
+      setExamBBTB(hitungStatusBbTb(bb, tb, jk as "L" | "P", usia));
     }
   }, [examBB, examTB, examDate, selectedPasien]);
 
@@ -721,9 +678,9 @@ export default function DashboardModule({ searchQuery, onNavigate, posyanduId, a
           tinggiBadan: tb,
           lingkarKepala: examLK ? parseFloat(examLK) : undefined,
           lingkarLengan: examLiLA ? parseFloat(examLiLA) : undefined,
-          statusBbU: examBBU,
-          statusTbU: examTBU,
-          statusBbTb: examBBTB,
+          statusBbU: convertStatusBbUToCode(examBBU),
+          statusTbU: convertStatusTbUToCode(examTBU),
+          statusBbTb: convertStatusBbTbToCode(examBBTB),
           statusKms: examKms,
           vitaminA: examVitA,
           asiEksklusif: examAsi,

@@ -1,3 +1,4 @@
+import { bulanPenuh } from '../../lib/screening';
 export interface Pasien {
   id: string;
   nama: string;
@@ -25,24 +26,21 @@ export interface SessionLog {
 }
 
 // Helper Hitung Usia (Bulan)
-export function calculateAgeInMonths(birthDateStr: string, refDateStr: string | Date = "2026-07-28"): number {
+export function calculateAgeInMonths(birthDateStr: string, refDateStr: string | Date = new Date()): number {
   if (!birthDateStr) return 0;
   const birth = new Date(birthDateStr);
   if (isNaN(birth.getTime())) return 0;
-  const ref = refDateStr instanceof Date ? refDateStr : new Date(refDateStr || "2026-07-28");
+  const ref = refDateStr instanceof Date ? refDateStr : new Date(refDateStr);
   if (isNaN(ref.getTime())) return 0;
-  let months = (ref.getFullYear() - birth.getFullYear()) * 12;
-  months -= birth.getMonth();
-  months += ref.getMonth();
-  return isNaN(months) || months <= 0 ? 0 : months;
+  return bulanPenuh(birth, ref);
 }
 
 // Helper Hitung Umur (Tahun)
-export function calculateAgeInYears(birthDateStr: string, refDateStr: string | Date = "2026-07-28"): number {
+export function calculateAgeInYears(birthDateStr: string, refDateStr: string | Date = new Date()): number {
   if (!birthDateStr) return 0;
   const birth = new Date(birthDateStr);
   if (isNaN(birth.getTime())) return 0;
-  const ref = refDateStr instanceof Date ? refDateStr : new Date(refDateStr || "2026-07-28");
+  const ref = refDateStr instanceof Date ? refDateStr : new Date(refDateStr);
   if (isNaN(ref.getTime())) return 0;
   let age = ref.getFullYear() - birth.getFullYear();
   const m = ref.getMonth() - birth.getMonth();
@@ -55,6 +53,7 @@ export function calculateAgeInYears(birthDateStr: string, refDateStr: string | D
 export function getStatusBadgeStyle(type: "BBU" | "TBU" | "BBTB", status: string): string {
   const s = (status || "").toLowerCase();
 
+  if (s === "di luar tabel") return "bg-red-100 text-red-800 border-red-300";
   if (type === "BBU") {
     if (s.includes("sangat kurang")) return "bg-red-100 text-red-800 border-red-300 font-extrabold";
     if (s.includes("kurang")) return "bg-orange-100 text-orange-800 border-orange-300 font-bold";
@@ -70,9 +69,9 @@ export function getStatusBadgeStyle(type: "BBU" | "TBU" | "BBTB", status: string
   }
 
   if (type === "BBTB") {
-    if (s.includes("sangat kurus")) return "bg-red-100 text-red-800 border-red-300 font-extrabold";
-    if (s.includes("kurus")) return "bg-orange-100 text-orange-800 border-orange-300 font-bold";
-    if (s.includes("gemuk")) return "bg-amber-50 text-amber-800 border-amber-200 font-bold";
+    if (/buruk|obesitas|luar tabel/.test(s)) return "bg-red-100 text-red-800 border-red-300 font-extrabold";
+    if (s.includes("kurang")) return "bg-orange-100 text-orange-800 border-orange-300 font-bold";
+    if (s.includes("lebih")) return "bg-amber-50 text-amber-800 border-amber-200 font-bold";
     return "bg-emerald-50 text-emerald-800 border-emerald-200 font-bold";
   }
 

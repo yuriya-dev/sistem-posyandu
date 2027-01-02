@@ -407,10 +407,7 @@ export default function DashboardExamModal({
                     disabled
                     className="w-full p-2 bg-gray-150 border border-gray-150 rounded-lg text-xs font-bold text-saas-dark focus:outline-none cursor-not-allowed"
                   >
-                    <option value="Normal">Normal</option>
-                    <option value="Kurang">Kurang</option>
-                    <option value="Sangat Kurang">Sangat Kurang</option>
-                    <option value="Lebih">Lebih</option>
+                    <option value={examBBU}>{examBBU}</option>
                   </select>
                 </div>
 
@@ -423,10 +420,7 @@ export default function DashboardExamModal({
                     disabled
                     className="w-full p-2 bg-gray-150 border border-gray-150 rounded-lg text-xs font-bold text-saas-dark focus:outline-none cursor-not-allowed"
                   >
-                    <option value="Normal">Normal</option>
-                    <option value="Pendek">Pendek</option>
-                    <option value="Sangat Pendek">Sangat Pendek</option>
-                    <option value="Tinggi">Tinggi</option>
+                    <option value={examTBU}>{examTBU}</option>
                   </select>
                 </div>
 
@@ -439,10 +433,7 @@ export default function DashboardExamModal({
                     disabled
                     className="w-full p-2 bg-gray-150 border border-gray-150 rounded-lg text-xs font-bold text-saas-dark focus:outline-none cursor-not-allowed"
                   >
-                    <option value="Normal">Normal</option>
-                    <option value="Kurus">Kurus</option>
-                    <option value="Sangat Kurus">Sangat Kurus</option>
-                    <option value="Gemuk">Gemuk</option>
+                    <option value={examBBTB}>{examBBTB}</option>
                   </select>
                 </div>
               </div>

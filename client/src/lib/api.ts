@@ -902,7 +902,7 @@ function getFallbackPublicData(params?: {
       kolesterol: 220,
       asamUrat: 7.1,
       imt: "23.3 (Normal)",
-      statusRingkasan: "Hipertensi & Diabetes (GDS >200)",
+      statusRingkasan: "Tekanan Darah Tinggi · GDS Tinggi",
       isPerluRujukan: true,
       tindakanCatatan: "Rujukan ke Puskesmas Pembantu (Pustu) Karanggayam",
     },
@@ -941,7 +941,7 @@ function getFallbackPublicData(params?: {
       if (s === "normal") return item.statusRingkasan.toLowerCase().includes("normal");
       if (s === "stunting") return item.statusRingkasan.toLowerCase().includes("stunting");
       if (s === "hipertensi") return item.statusRingkasan.toLowerCase().includes("hipertensi");
-      if (s === "diabetes") return item.statusRingkasan.toLowerCase().includes("diabetes");
+      if (s === "diabetes") return item.statusRingkasan.toLowerCase().includes("gds tinggi");
     }
     return true;
   });

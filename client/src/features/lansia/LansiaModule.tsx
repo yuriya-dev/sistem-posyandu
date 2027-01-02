@@ -1,5 +1,6 @@
 'use client';
 
+import { adultStatus } from '../../lib/screening';
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { ArrowLeft, AlertCircle } from "lucide-react";
@@ -646,16 +647,12 @@ export default function LansiaModule({ posyanduId, activePeriode, searchQuery = 
   };
 
   // Check input values warning
-  const handleExamInputCheck = (sistolVal: string, gdsVal: string) => {
+  const handleExamInputCheck = (sistolVal: string, gdsVal: string, diaVal = examDiastol) => {
     setExamWarning("");
     const sistol = parseInt(sistolVal);
     const gds = parseInt(gdsVal);
 
-    if (sistol > 200) {
-      setExamWarning("Tekanan darah sistol di atas 200 mmHg sangat tinggi. Mohon cek kembali inputan atau rujuk lansia ke puskesmas.");
-    } else if (gds > 300) {
-      setExamWarning("Kadar Gula Darah (GDS) di atas 300 mg/dL sangat tinggi. Mohon cek kembali inputan Ibu.");
-    }
+    setExamWarning(adultStatus({ tekananDarahSistol: sistol, tekananDarahDiastol: Number(diaVal), gulaDarahSewaktu: gds }).message);
   };
 
   // Handler Submit Tambah Pemeriksaan (via API)

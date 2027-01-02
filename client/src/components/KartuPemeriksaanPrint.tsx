@@ -1,5 +1,6 @@
 "use client";
 
+import { adultStatus } from '../lib/screening';
 import React from "react";
 
 export interface KartuPemeriksaanPrintProps {
@@ -34,24 +35,8 @@ export interface KartuPemeriksaanPrintProps {
 }
 
 function getConditionSummary(exam: KartuPemeriksaanPrintProps["exam"]) {
-  const sistol = exam.tekananDarahSistol || 0;
-  const diastol = exam.tekananDarahDiastol || 0;
-  const gds = exam.gulaDarahSewaktu || 0;
-
-  if (sistol >= 160 || diastol >= 100 || gds >= 250) {
-    return {
-      title: "Perlu Tindak Lanjut Petugas",
-      message:
-        "Tekanan darah atau gula darah sangat tinggi. Disarankan segera memeriksakan diri ke Puskesmas atau dokter terdekat.",
-    };
-  }
-  if (sistol >= 140 || diastol >= 90 || gds >= 140) {
-    return {
-      title: "Perlu Pengawasan Rutin",
-      message:
-        "Hasil pemeriksaan memerlukan pemantauan berkala. Disarankan mengikuti jadwal pemeriksaan Posyandu berikutnya.",
-    };
-  }
+  const result = adultStatus(exam);
+  if (result.warning) return { title: result.status, message: result.message || 'Lengkapi pemeriksaan.' };
   return {
     title: "Kondisi Terpantau",
     message:

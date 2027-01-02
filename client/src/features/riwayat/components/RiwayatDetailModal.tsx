@@ -1,5 +1,6 @@
 "use client";
 
+import { gdsLabel } from '../../../lib/screening';
 import React from "react";
 import {
   TrendingUp,
@@ -170,14 +171,10 @@ export default function RiwayatDetailModal({
               {/* Status Z-Score Box */}
               <div className="p-3.5 bg-teal-50/50 border border-teal-200/80 rounded-xl space-y-1">
                 <span className="text-[10px] font-bold text-saas-primary uppercase">
-                  Status Gizi (WHO)
+                  Status Gizi (Permenkes 2/2020)
                 </span>
                 <p className="text-xs font-extrabold text-teal-900 leading-snug">
-                  {latestRecord?.statusBbU ? `BB/U: ${latestRecord.statusBbU}` : "Normal"}
-                </p>
-                <p className="text-[10px] font-bold text-teal-700">
-                  TB/U: {latestRecord?.statusTbU || "N"} | BB/TB:{" "}
-                  {latestRecord?.statusBbTb || "N"}
+                  {latestRecord?.status || "Belum tersedia"}
                 </p>
               </div>
             </div>
@@ -195,13 +192,13 @@ export default function RiwayatDetailModal({
                 </p>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                    (latestRecord?.tekananDarahSistol || 0) >= 140
+                    (latestRecord?.tekananDarahSistol || 0) >= 140 || (latestRecord?.tekananDarahDiastol || 0) >= 90
                       ? "bg-red-100 text-red-700"
                       : "bg-emerald-100 text-emerald-800"
                   }`}
                 >
-                  {(latestRecord?.tekananDarahSistol || 0) >= 140
-                    ? "Hipertensi"
+                  {(latestRecord?.tekananDarahSistol || 0) >= 140 || (latestRecord?.tekananDarahDiastol || 0) >= 90
+                    ? "Tekanan Darah Tinggi"
                     : "Normal"}
                 </span>
               </div>
@@ -217,14 +214,12 @@ export default function RiwayatDetailModal({
                 </p>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                    (latestRecord?.gulaDarahSewaktu || 0) >= 200
-                      ? "bg-red-100 text-red-700"
-                      : "bg-emerald-100 text-emerald-800"
+                    Number(latestRecord?.gulaDarahSewaktu) >= 70 && Number(latestRecord?.gulaDarahSewaktu) < 140
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-amber-100 text-amber-800"
                   }`}
                 >
-                  {(latestRecord?.gulaDarahSewaktu || 0) >= 200
-                    ? "GDS Tinggi"
-                    : "Normal"}
+                  {gdsLabel(Number(latestRecord?.gulaDarahSewaktu))}
                 </span>
               </div>
 

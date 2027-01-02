@@ -1,5 +1,6 @@
 "use client";
 
+import { imtUsia } from '@/lib/screening';
 import React, { useState } from "react";
 import { Plus } from "lucide-react";
 import { Pasien, calculateAgeInMonths, getStatusBadgeStyle } from "../types";
@@ -86,6 +87,10 @@ export default function BalitaExamFields({
 }: BalitaExamFieldsProps) {
   const [deletingPemberian, setDeletingPemberian] = useState<string | null>(null);
 
+  const age = calculateAgeInMonths(selectedPasien.tanggalLahir || "", examDate);
+  const length = age <= 24;
+  const bmi = imtUsia(Number(examBB), Number(examTB), age, selectedPasien.jenisKelamin!);
+
   return (
     <div className="space-y-4 pt-1">
       {/* Umur & Jenis Kelamin (Otomatis) */}
@@ -137,7 +142,7 @@ export default function BalitaExamFields({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-saas-dark">TB (Tinggi Badan - cm)</label>
+            <label className="text-xs font-bold text-saas-dark">{length ? "PB telentang (cm)" : "TB berdiri (cm)"}</label>
             <input
               type="number"
               step="0.1"
@@ -150,6 +155,9 @@ export default function BalitaExamFields({
               onChange={(e) => setExamTB(e.target.value.replace(/-/g, ""))}
               className="w-full p-2.5 bg-white border border-gray-250 rounded-input text-xs font-semibold focus:outline-none focus:border-saas-primary/50"
             />
+            <p className="text-xs text-saas-muted">
+              {length ? "Jika diukur berdiri, tambahkan 0,7 cm sebelum mengisi." : "Jika diukur telentang, kurangi 0,7 cm sebelum mengisi."}
+            </p>
           </div>
         </div>
 
@@ -173,15 +181,21 @@ export default function BalitaExamFields({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-saas-muted">TB/U:</span>
+                <span className="font-semibold text-saas-muted">{length ? "PB/U" : "TB/U"}</span>
                 <span className={`px-2.5 py-1 rounded border text-[11px] ${getStatusBadgeStyle("TBU", examTBU)}`}>
                   {examTBU}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-saas-muted">BB/TB:</span>
+                <span className="font-semibold text-saas-muted">{length ? "BB/PB" : "BB/TB"}</span>
                 <span className={`px-2.5 py-1 rounded border text-[11px] ${getStatusBadgeStyle("BBTB", examBBTB)}`}>
                   {examBBTB}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-saas-muted">IMT/U</span>
+                <span className={`px-2.5 py-1 rounded border text-[11px] ${getStatusBadgeStyle("BBTB", bmi)}`}>
+                  {bmi}
                 </span>
               </div>
             </div>

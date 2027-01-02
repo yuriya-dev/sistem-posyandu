@@ -21,7 +21,7 @@ export interface RekapanBalita {
   kasusWasting: number;
   statusBbU: { normal: number; kurang: number; sangatKurang: number; lebih: number };
   statusTbU: { normal: number; pendek: number; sangatPendek: number; tinggi: number };
-  statusBbTb: { normal: number; kurang: number; sangatKurang: number; lebih: number };
+  statusBbTb: { risiko: number; obesitas: number; normal: number; kurang: number; sangatKurang: number; lebih: number };
   vitaminA: number;
   imunisasiLengkap: number;
   obatCacing: number;
@@ -84,11 +84,13 @@ export interface RekapanLansia {
     berisiko: number;
   };
   statusGds: {
+    rendah: number;
     dalamTarget: number;
     perluPantau: number;
     tinggi: number;
   };
   statusKolesterol: {
+    sedikitTinggi: number;
     normal: number;
     tinggi: number;
     diperiksa: number;

@@ -258,11 +258,7 @@ export default function BalitaListTable({
                                 </span>
                               )}
 
-                              {(String(latestExam.statusBBTB || "").toLowerCase().includes("kurang") ||
-                                String(latestExam.statusBBTB || "").toLowerCase().includes("buruk") ||
-                                String(latestExam.statusBBTB || "").toLowerCase().includes("kurus") ||
-                                (latestExam.statusBBTB as string) === "SK" ||
-                                (latestExam.statusBBTB as string) === "K") && (
+                              {latestExam.statusBBTB !== "Gizi Baik" && (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-200/60 inline-flex items-center gap-1">
                                   <AlertCircle className="w-2.5 h-2.5 text-rose-700" />
                                   BB/TB: {latestExam.statusBBTB}

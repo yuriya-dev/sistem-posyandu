@@ -1,3 +1,5 @@
+import { measuredExam } from '../../shared/utils/zScoreCalculator';
+import { adultStatus, childStatus, gdsLabel, gizi, hitungZScoreBBTB } from '../../shared/utils/screening';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
@@ -113,7 +115,7 @@ export const getPublicPemeriksaanData = async (filter: PublicPemeriksaanFilter) 
           select: {
             id: true,
             nama: true,
-            jenisKelamin: true,
+            jenisKelamin: true, tanggalLahir: true,
             posyandu: {
               select: { id: true, nama: true, desa: true },
             },
@@ -124,22 +126,18 @@ export const getPublicPemeriksaanData = async (filter: PublicPemeriksaanFilter) 
       take: 500,
     });
 
-    balitaItems = records.map((r: any) => {
+    balitaItems = records.map(raw => {
+      const r = measuredExam(raw, raw.balita);
       const isPerluRujukan =
         r.statusBbU === 'SK' ||
         r.statusTbU === 'SP' ||
         r.statusBbTb === 'SK' ||
         r.statusBbTb === 'G';
 
-      let statusBbUText = r.statusBbU === 'SK' ? 'Sangat Kurang' : r.statusBbU === 'K' ? 'Kurang' : r.statusBbU === 'L' ? 'Lebih' : 'Normal';
+      let statusBbUText = r.statusBbU === 'SK' ? 'Sangat Kurang' : r.statusBbU === 'K' ? 'Kurang' : r.statusBbU === 'L' ? 'Risiko BB Lebih' : 'Normal';
       let statusTbUText = r.statusTbU === 'SP' ? 'Sangat Pendek (Stunting)' : r.statusTbU === 'P' ? 'Pendek' : r.statusTbU === 'T' ? 'Tinggi' : 'Normal';
 
-      let statusRingkasan = 'Normal';
-      if (r.statusTbU === 'SP') statusRingkasan = 'Stunting (Sangat Pendek)';
-      else if (r.statusTbU === 'P') statusRingkasan = 'Pendek';
-      else if (r.statusBbU === 'SK') statusRingkasan = 'Gizi Sangat Kurang';
-      else if (r.statusBbU === 'K') statusRingkasan = 'Gizi Kurang';
-      else if (r.statusBbTb === 'G') statusRingkasan = 'Obesitas/Gemuk';
+      const statusRingkasan = childStatus(r, r.balita.jenisKelamin);
 
       return {
         id: `balita-exam-${r.id}`,
@@ -158,12 +156,12 @@ export const getPublicPemeriksaanData = async (filter: PublicPemeriksaanFilter) 
         lingkarLengan: r.lingkarLengan ? Number(r.lingkarLengan) : undefined,
         statusBbU: statusBbUText,
         statusTbU: statusTbUText,
-        statusBbTb: r.statusBbTb,
+        statusBbTb: gizi(hitungZScoreBBTB(Number(r.beratBadan), Number(r.tinggiBadan), r.balita.jenisKelamin, r.usiaBulan)),
         vitaminA: r.vitaminA,
-        asiEksklusif: r.asiEksklusif,
-        obatCacing: r.obatCacing,
-        vitB1: r.vitB1,
-        vitB6: r.vitB6,
+        asiEksklusif: r.asiEksklusif ?? undefined,
+        obatCacing: r.obatCacing ?? undefined,
+        vitB1: r.vitB1 ?? undefined,
+        vitB6: r.vitB6 ?? undefined,
         statusImunisasi: r.statusImunisasi || undefined,
         petugas: r.petugas || 'Kader Posyandu',
         statusRingkasan,
@@ -215,13 +213,9 @@ export const getPublicPemeriksaanData = async (filter: PublicPemeriksaanFilter) 
       const dia = r.tekananDarahDiastol;
       const gds = Number(r.gulaDarahSewaktu);
 
-      const isPerluRujukan = sis >= 140 || gds >= 200 || (r.kolesterol ? Number(r.kolesterol) >= 200 : false);
-
-      let statusRingkasan = 'Normal';
-      if (sis >= 180) statusRingkasan = 'Hipertensi Berat (Sistol >180)';
-      else if (sis >= 140) statusRingkasan = 'Hipertensi Ringan-Sedang';
-      else if (gds >= 200) statusRingkasan = 'Diabetes (GDS >200)';
-      else if (gds >= 140) statusRingkasan = 'Pre-Diabetes';
+      const result = adultStatus(r);
+      const statusRingkasan = result.status;
+      const isPerluRujukan = result.highBP || result.priority || Number(r.kolesterol) >= 200;
 
       let usiaStr = 'Lansia';
       if (r.lansia.tanggalLahir) {
@@ -275,9 +269,9 @@ export const getPublicPemeriksaanData = async (filter: PublicPemeriksaanFilter) 
     combined = combined.filter((item) => {
       if (sLower === 'rujukan' || sLower === 'rawan') return item.isPerluRujukan;
       if (sLower === 'normal') return item.statusRingkasan.toLowerCase().includes('normal');
-      if (sLower === 'stunting') return item.statusRingkasan.toLowerCase().includes('stunting');
-      if (sLower === 'hipertensi') return item.statusRingkasan.toLowerCase().includes('hipertensi');
-      if (sLower === 'diabetes') return item.statusRingkasan.toLowerCase().includes('diabetes');
+      if (sLower === 'stunting') return item.statusRingkasan.toLowerCase().includes('pendek');
+      if (sLower === 'hipertensi') return item.statusRingkasan.toLowerCase().includes('tekanan darah tinggi');
+      if (sLower === 'diabetes') return item.statusRingkasan.toLowerCase().includes('gds tinggi');
       return item.statusRingkasan.toLowerCase().includes(sLower);
     });
   }
@@ -395,9 +389,10 @@ export const getPublicDataByNik = async (nik: string, tanggalLahir?: string): Pr
         ? `${usiaTahun} Tahun ${sisaBulan > 0 ? `${sisaBulan} Bulan` : ''}`.trim()
         : `${Math.max(0, diffMonth)} Bulan`;
 
-    const riwayat = balita.pemeriksaans.map((p) => {
+    const riwayat = balita.pemeriksaans.map(raw => {
+      const p = measuredExam(raw, balita);
       let statusBbUText =
-        p.statusBbU === 'SK' ? 'Sangat Kurang' : p.statusBbU === 'K' ? 'Kurang' : p.statusBbU === 'L' ? 'Lebih' : 'Normal';
+        p.statusBbU === 'SK' ? 'Sangat Kurang' : p.statusBbU === 'K' ? 'Kurang' : p.statusBbU === 'L' ? 'Risiko BB Lebih' : 'Normal';
       let statusTbUText =
         p.statusTbU === 'SP'
           ? 'Sangat Pendek (Stunting)'
@@ -406,14 +401,7 @@ export const getPublicDataByNik = async (nik: string, tanggalLahir?: string): Pr
           : p.statusTbU === 'T'
           ? 'Tinggi'
           : 'Normal';
-      let statusBbTbText =
-        p.statusBbTb === 'SK'
-          ? 'Gizi Buruk'
-          : p.statusBbTb === 'K'
-          ? 'Gizi Kurang'
-          : p.statusBbTb === 'G'
-          ? 'Obesitas'
-          : 'Gizi Baik';
+      const statusBbTbText = gizi(hitungZScoreBBTB(Number(p.beratBadan), Number(p.tinggiBadan), balita.jenisKelamin, p.usiaBulan));
 
       return {
         id: p.id,
@@ -443,26 +431,11 @@ export const getPublicDataByNik = async (nik: string, tanggalLahir?: string): Pr
     let pesanEdukasi = 'Tumbuh kembang anak berada dalam rentang normal. Tetap jaga pola makan bergizi seimbang dan hadir posyandu rutin setiap bulan.';
 
     if (latest) {
-      if (latest.statusTbU.includes('Sangat Pendek')) {
-        statusUtama = 'Stunting (Sangat Pendek)';
-        statusType = 'danger';
-        perluPerhatian = true;
-        pesanEdukasi = 'Perlu intervensi gizi dan konsultasi dengan tenaga kesehatan Puskesmas/Posyandu untuk pemantauan tinggi badan intensif.';
-      } else if (latest.statusTbU === 'Pendek') {
-        statusUtama = 'Tinggi Badan Kurang (Pendek)';
-        statusType = 'warning';
-        perluPerhatian = true;
-        pesanEdukasi = 'Perhatikan asupan protein hewani (telur, ikan, daging) dan pantau kenaikan berat serta tinggi badan bulan berikutnya.';
-      } else if (latest.statusBbU === 'Sangat Kurang' || latest.statusBbTb === 'Gizi Buruk') {
-        statusUtama = 'Gizi Sangat Kurang';
-        statusType = 'danger';
-        perluPerhatian = true;
-        pesanEdukasi = 'Berat badan sangat kurang. Segera hubungi kader posyandu atau puskesmas untuk mendapatkan makanan tambahan pemulihan.';
-      } else if (latest.statusBbU === 'Kurang' || latest.statusBbTb === 'Gizi Kurang') {
-        statusUtama = 'Berat Badan Kurang';
-        statusType = 'warning';
-        perluPerhatian = true;
-        pesanEdukasi = 'Tingkatkan frekuensi dan porsi makan bergizi kaya kalori dan protein.';
+      statusUtama = childStatus(latest, balita.jenisKelamin);
+      perluPerhatian = statusUtama !== 'Normal';
+      if (perluPerhatian) {
+        statusType = /Sangat|Gizi Buruk/.test(statusUtama) ? 'danger' : 'warning';
+        pesanEdukasi = 'Konsultasikan hasil pengukuran dan tren pertumbuhan dengan tenaga kesehatan.';
       }
     }
 
@@ -535,9 +508,7 @@ export const getPublicDataByNik = async (nik: string, tanggalLahir?: string): Pr
       else if (sis >= 140 || dia >= 90) statusTensi = 'Hipertensi Ringan (Tingkat 1)';
       else if (sis >= 120 && sis < 140) statusTensi = 'Pre-Hipertensi';
 
-      let statusGula = 'Normal';
-      if (gds >= 200) statusGula = 'Diabetes (Tinggi)';
-      else if (gds >= 140) statusGula = 'Pre-Diabetes (Waspada)';
+      const statusGula = gdsLabel(gds);
 
       return {
         id: p.id,
@@ -566,21 +537,11 @@ export const getPublicDataByNik = async (nik: string, tanggalLahir?: string): Pr
     let pesanEdukasi = 'Tekanan darah dan hasil pemeriksaan dalam batas aman. Pertahankan pola makan sehat rendah garam dan olahraga ringan teratur.';
 
     if (latest) {
-      if (latest.tekananDarahSistol >= 180 || latest.gulaDarahSewaktu >= 250) {
-        statusUtama = 'Kondisi Perlu Rujukan (Tensi / Gula Sangat Tinggi)';
-        statusType = 'danger';
-        perluPerhatian = true;
-        pesanEdukasi = 'Tekanan darah atau gula darah sangat tinggi. Sangat disarankan segera memeriksakan diri ke Puskesmas atau dokter terdekat.';
-      } else if (latest.tekananDarahSistol >= 140 || latest.gulaDarahSewaktu >= 200) {
-        statusUtama = 'Hipertensi / Gula Darah Tinggi';
-        statusType = 'warning';
-        perluPerhatian = true;
-        pesanEdukasi = 'Kurangi konsumsi makanan asin, manis, dan berlemak. Minum obat rutin jika ada resep dokter dan periksa tensi berkala.';
-      } else if (latest.statusTensi === 'Pre-Hipertensi' || latest.statusGula.includes('Pre-Diabetes')) {
-        statusUtama = 'Perlu Pengawasan Rutin';
-        statusType = 'info';
-        pesanEdukasi = 'Tanda-tanda pre-hipertensi atau peningkatan gula darah terdeteksi. Disiplin minum air putih dan cukupi istirahat.';
-      }
+      const result = adultStatus(latest);
+      statusUtama = result.status;
+      perluPerhatian = result.warning;
+      statusType = result.priority ? 'danger' : result.warning ? 'warning' : 'success';
+      if (result.warning) pesanEdukasi = result.message || 'Lengkapi pemeriksaan.';
     }
 
     return {

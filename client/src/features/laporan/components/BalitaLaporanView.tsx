@@ -1,5 +1,6 @@
 "use client";
 
+import { bulanPenuh, gizi, hitungZScoreBBTB } from '@/lib/screening';
 import React, { useState } from "react";
 import { ItemRiwayat } from "@/lib/api";
 import { RekapanBalita, extractPemberianLain } from "../types";
@@ -23,7 +24,6 @@ import {
   normalizeStatusBbTbCode,
   getStatusBbUText,
   getStatusTbUText,
-  getStatusBbTbText,
 } from "@/lib/zScoreCalculator";
 
 interface BalitaLaporanViewProps {
@@ -401,18 +401,12 @@ export default function BalitaLaporanView({
                   </span>
                 </div>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-600 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-blue-500" />
-                  Gizi Lebih / Gemuk
-                </span>
-                <div className="text-right">
-                  <span className="font-bold text-blue-700">{rekapanBalita?.statusBbTb.lebih || 0}</span>
-                  <span className="text-[10px] text-gray-500 ml-1.5">
-                    ({rekapanBalita && rekapanBalita.totalPemeriksaan > 0 ? ((rekapanBalita.statusBbTb.lebih / rekapanBalita.totalPemeriksaan) * 100).toFixed(1) : 0}%)
-                  </span>
+              {(["risiko", "lebih", "obesitas"] as const).map(key => (
+                <div key={key} className="flex justify-between items-center">
+                  <span className="text-gray-600">{{ risiko: "Berisiko Gizi Lebih", lebih: "Gizi Lebih", obesitas: "Obesitas" }[key]}</span>
+                  <strong>{rekapanBalita?.statusBbTb[key] || 0}</strong>
                 </div>
-              </div>
+              ))}
             </div>
           </div>
         </div>
@@ -872,11 +866,7 @@ export default function BalitaLaporanView({
                     if (log.tanggalLahir) {
                       const lahir = new Date(log.tanggalLahir);
                       const periksa = log.tanggal ? new Date(log.tanggal) : new Date();
-                      usiaBlnNum = Math.max(
-                        0,
-                        (periksa.getFullYear() - lahir.getFullYear()) * 12 +
-                          (periksa.getMonth() - lahir.getMonth())
-                      );
+                      usiaBlnNum = bulanPenuh(lahir, periksa);
                       usiaStr = `${usiaBlnNum} bln`;
                     } else if (log.usiaBulan !== undefined) {
                       usiaStr = `${log.usiaBulan} bln`;
@@ -888,7 +878,7 @@ export default function BalitaLaporanView({
 
                     const codeBbU = normalizeStatusBbUCode(rawBbU, log.beratBadan, usiaBlnNum, log.jenisKelamin);
                     const codeTbU = normalizeStatusTbUCode(rawTbU, log.tinggiBadan, usiaBlnNum, log.jenisKelamin);
-                    const codeBbTb = normalizeStatusBbTbCode(rawBbTb, log.beratBadan, log.tinggiBadan, log.jenisKelamin);
+                    const codeBbTb = normalizeStatusBbTbCode(rawBbTb, log.beratBadan, log.tinggiBadan, log.jenisKelamin, usiaBlnNum);
 
                     return (
                       <tr key={log.id} className="hover:bg-gray-50/80 transition-colors">
@@ -953,7 +943,7 @@ export default function BalitaLaporanView({
                             codeBbTb === "K" ? "bg-amber-100 text-amber-800" :
                             codeBbTb === "SK" ? "bg-red-100 text-red-800" : "bg-blue-100 text-blue-800"
                           }`}>
-                            {getStatusBbTbText(codeBbTb)}
+                            {gizi(hitungZScoreBBTB(Number(log.beratBadan), Number(log.tinggiBadan), log.jenisKelamin as "L" | "P", Number(usiaBlnNum)))}
                           </span>
                         </td>
                         <td className="px-2.5 py-2 text-gray-600 whitespace-nowrap">{log.lingkarKepala ?? "-"}</td>

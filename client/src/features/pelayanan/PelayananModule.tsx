@@ -1,5 +1,6 @@
 "use client";
 
+import { adultStatus, childStatus } from '../../lib/screening';
 import { useState, useEffect, useRef, useMemo } from "react";
 import { formatTanggalIndonesia } from "../../lib/dateUtils";
 import {
@@ -218,7 +219,7 @@ export default function PelayananModule({
             id: b.id,
             nama: b.nama,
             tipe: "Balita",
-            subInfo: `Usia ${b.usiaBulan || calculateAgeInMonths(b.tanggalLahir, "2026-07-28")} Bulan`,
+            subInfo: `Usia ${b.usiaBulan || calculateAgeInMonths(b.tanggalLahir)} Bulan`,
             detail1: b.namaIbu,
             detail2: b.alamat,
             tanggalLahir: b.tanggalLahir,
@@ -238,7 +239,7 @@ export default function PelayananModule({
             id: l.id,
             nama: l.nama,
             tipe: "Lansia",
-            subInfo: `Usia ${l.usiaTahun || calculateAgeInYears(l.tanggalLahir, "2026-07-28")} Tahun`,
+            subInfo: `Usia ${l.usiaTahun || calculateAgeInYears(l.tanggalLahir)} Tahun`,
             detail1: `BPJS: ${l.noBpjs || "Tidak Ada"}`,
             detail2: l.alamat,
             tanggalLahir: l.tanggalLahir,
@@ -264,34 +265,10 @@ export default function PelayananModule({
         allPasiens.forEach((p) => {
           if (p.isCheckedInCurrentPeriod && p.currentPeriodExam) {
             const exam = p.currentPeriodExam;
-            const isWarning =
-              p.tipe === "Balita"
-                ? exam.statusBbU === "SK" ||
-                  exam.statusBbU === "K" ||
-                  exam.statusTbU === "SP" ||
-                  exam.statusTbU === "P" ||
-                  exam.statusBbTb === "SK" ||
-                  exam.statusBbTb === "K" ||
-                  exam.statusBbTb === "G"
-                : exam.tekananDarahSistol >= 140 ||
-                  exam.tekananDarahDiastol >= 90 ||
-                  Number(exam.gulaDarahSewaktu) >= 200;
-
-            let statusDesc =
-              p.tipe === "Balita" ? `Normal (BB/U: ${exam.statusBbU || "Normal"})` : "Sehat & Normal";
-            if (p.tipe === "Balita") {
-              if (exam.statusBbU === "K") statusDesc = "BB Kurang";
-              else if (exam.statusBbU === "SK") statusDesc = "BB Sangat Kurang";
-              else if (exam.statusTbU === "P") statusDesc = "Stunting (Pendek)";
-              else if (exam.statusTbU === "SP") statusDesc = "Sangat Pendek";
-              else if (exam.statusBbTb === "G") statusDesc = "Gizi Lebih / Obesitas";
-            } else {
-              const isHipertensi = exam.tekananDarahSistol >= 140 || exam.tekananDarahDiastol >= 90;
-              const isGdsTinggi = Number(exam.gulaDarahSewaktu) >= 200;
-              if (isHipertensi && isGdsTinggi) statusDesc = "Hipertensi & GDS Tinggi";
-              else if (isHipertensi) statusDesc = "Hipertensi";
-              else if (isGdsTinggi) statusDesc = "GDS Tinggi";
-            }
+            const statusDesc = p.tipe === "Balita"
+              ? childStatus(exam, p.jenisKelamin as "L" | "P")
+              : adultStatus(exam).status;
+            const isWarning = statusDesc !== "Normal";
 
             const paramStr =
               p.tipe === "Balita"
@@ -658,7 +635,7 @@ export default function PelayananModule({
       setExamTBU(hitungStatusTbU(tb, usia, jk));
     }
     if (!isNaN(bb) && bb > 0 && !isNaN(tb) && tb > 0) {
-      setExamBBTB(hitungStatusBbTb(bb, tb, jk));
+      setExamBBTB(hitungStatusBbTb(bb, tb, jk, usia));
     }
   }, [examBB, examTB, examDate, selectedPasien]);
 
@@ -684,7 +661,7 @@ export default function PelayananModule({
   }, [query, pasiens, activeTab, statusFilter]);
 
   // Warning Check
-  const checkWarnings = (bbVal: string, sistolVal: string, gdsVal: string) => {
+  const checkWarnings = (bbVal: string, sistolVal: string, gdsVal: string, diaVal = examDiastol) => {
     setFormWarning("");
     if (!selectedPasien) return;
 
@@ -695,11 +672,7 @@ export default function PelayananModule({
     if (selectedPasien.tipe === "Balita" && bb > 25) {
       setFormWarning("Konfirmasi: Apakah Berat Badan Balita (>25 kg) sudah benar? Mohon cek kembali.");
     } else if (selectedPasien.tipe === "Lansia") {
-      if (sistol > 200) {
-        setFormWarning("Peringatan: Tekanan darah sistol >200 mmHg sangat tinggi. Mohon lakukan rujukan segera.");
-      } else if (gds > 300) {
-        setFormWarning("Peringatan: Gula darah GDS >300 mg/dL sangat tinggi. Segera konsultasikan ke Bidan Desa.");
-      }
+      setFormWarning(adultStatus({ tekananDarahSistol: sistol, tekananDarahDiastol: Number(diaVal), gulaDarahSewaktu: gds }).message);
     }
   };
 
@@ -803,7 +776,7 @@ export default function PelayananModule({
         }${examCacing ? ", Obat Cacing" : ""}${
           selectedCustoms.length > 0 ? `, ${selectedCustoms.join(", ")}` : ""
         }${cleanImunisasi ? `, Imunisasi: ${cleanImunisasi}` : ""}`;
-        statusText = `Selesai (${examBBU})`;
+        statusText = childStatus(balitaPayload, selectedPasien.jenisKelamin as "L" | "P");
       } else {
         const sis = parseInt(examSistol);
         const dia = parseInt(examDiastol);
@@ -847,7 +820,7 @@ export default function PelayananModule({
         summaryText += `, TD: ${sis}/${dia}, GDS: ${gds}, LP: ${lp}cm${
           kol ? `, Kolesterol: ${kol}` : ""
         }${urat ? `, Asam Urat: ${urat}` : ""}`;
-        statusText = sis >= 140 || gds >= 200 || (kol && kol >= 200) ? "Selesai (Rawan)" : "Selesai (Normal)";
+        statusText = adultStatus(lansiaPayload).status;
       }
 
       const timeNow = new Date();
@@ -863,6 +836,7 @@ export default function PelayananModule({
         waktu: timeStr,
         summary: summaryText,
         status: statusText,
+        statusType: statusText === "Normal" ? "success" : "warning",
       };
 
       clearExamDraft(posyanduId, selectedPasien.id);

@@ -1,3 +1,5 @@
+import { measuredExam } from '../../shared/utils/zScoreCalculator';
+import { adultStatus, childStatus } from '../../shared/utils/screening';
 import prisma from '../../shared/config/prisma';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
@@ -73,39 +75,6 @@ function getUsiaText(tanggalLahir?: string, tanggalPeriksa?: string, tipe?: stri
   return `${years} thn`;
 }
 
-function getStatusBbUText(code?: string): string {
-  if (!code) return '-';
-  switch (code) {
-    case 'SK': return 'Sangat Kurang';
-    case 'K': return 'Kurang';
-    case 'N': return 'Normal';
-    case 'L': return 'Lebih';
-    default: return code;
-  }
-}
-
-function getStatusTbUText(code?: string): string {
-  if (!code) return '-';
-  switch (code) {
-    case 'SP': return 'Sangat Pendek';
-    case 'P': return 'Pendek';
-    case 'N': return 'Normal';
-    case 'T': return 'Tinggi';
-    default: return code;
-  }
-}
-
-function getStatusBbTbText(code?: string): string {
-  if (!code) return '-';
-  switch (code) {
-    case 'SK': return 'Sangat Kurus';
-    case 'K': return 'Kurus';
-    case 'N': return 'Normal';
-    case 'G': return 'Gemuk';
-    default: return code;
-  }
-}
-
 export function extractPemberianLain(statusImunisasi?: string | null): string {
   if (!statusImunisasi || !statusImunisasi.trim()) return '-';
 
@@ -156,7 +125,8 @@ export const riwayatService = {
       });
 
       const seenBalitaByMonth = new Set<string>();
-      for (const item of meBalita) {
+      for (const raw of meBalita) {
+        const item = measuredExam(raw, raw.balita);
         if (!item.balita) continue;
 
         // Pengecekan Filter Bulan & Tahun Presisi (Timezone UTC Safe)
@@ -176,15 +146,8 @@ export const riwayatService = {
         const codeTbU = normalizeStatusTbUCode(item.statusTbU, Number(item.tinggiBadan), item.usiaBulan, item.balita.jenisKelamin);
         const codeBbTb = normalizeStatusBbTbCode(item.statusBbTb, Number(item.beratBadan), Number(item.tinggiBadan), item.balita.jenisKelamin);
 
-        const isWarning = codeBbU === 'SK' || codeBbU === 'K' || codeTbU === 'SP' || codeTbU === 'P' || codeBbTb === 'SK' || codeBbTb === 'K' || codeBbTb === 'G';
-        const statusType: 'success' | 'warning' = isWarning ? 'warning' : 'success';
-
-        let statusDesc = `Normal (BB/U: ${getStatusBbUText(codeBbU)})`;
-        if (codeBbU === 'K') statusDesc = 'BB Kurang';
-        else if (codeBbU === 'SK') statusDesc = 'BB Sangat Kurang';
-        else if (codeTbU === 'P') statusDesc = 'Stunting (Pendek)';
-        else if (codeTbU === 'SP') statusDesc = 'Sangat Pendek';
-        else if (codeBbTb === 'G') statusDesc = 'Gizi Lebih / Obesitas';
+        const statusDesc = childStatus(item, item.balita.jenisKelamin);
+        const statusType = statusDesc === 'Normal' ? 'success' : 'warning';
 
         const paramStr = `BB: ${item.beratBadan}kg, TB: ${item.tinggiBadan}cm${item.lingkarKepala ? `, LK: ${item.lingkarKepala}cm` : ''}${item.vitaminA ? ', Vit A' : ''}`;
 
@@ -254,15 +217,8 @@ export const riwayatService = {
         if (seenLansiaByMonth.has(visitorKey)) continue;
         seenLansiaByMonth.add(visitorKey);
 
-        const isHipertensi = item.tekananDarahSistol >= 140 || item.tekananDarahDiastol >= 90;
-        const isGdsTinggi = Number(item.gulaDarahSewaktu) >= 200;
-        const isWarning = isHipertensi || isGdsTinggi;
-        const statusType: 'success' | 'warning' = isWarning ? 'warning' : 'success';
-
-        let statusDesc = 'Sehat & Normal';
-        if (isHipertensi && isGdsTinggi) statusDesc = 'Hipertensi & GDS Tinggi';
-        else if (isHipertensi) statusDesc = 'Hipertensi';
-        else if (isGdsTinggi) statusDesc = 'GDS Tinggi';
+        const statusDesc = adultStatus(item).status;
+        const statusType = statusDesc === 'Normal' ? 'success' : 'warning';
 
         const paramStr = `BB: ${item.beratBadan}kg, TB: ${item.tinggiBadan}cm, TD: ${item.tekananDarahSistol}/${item.tekananDarahDiastol} mmHg, GDS: ${item.gulaDarahSewaktu}`;
 
@@ -443,7 +399,7 @@ export const riwayatService = {
       sheet.getCell('I7').value = 'TB (cm)';
       sheet.getCell('J7').value = 'BB/U';
       sheet.getCell('N7').value = 'TB/U';
-      sheet.getCell('R7').value = 'BB/TB';
+      sheet.getCell('R7').value = 'BB/PB, BB/TB';
       sheet.getCell('V7').value = 'B1';
       sheet.getCell('W7').value = 'B6';
       sheet.getCell('X7').value = 'ASI';
@@ -728,7 +684,7 @@ export const riwayatService = {
       sheet.mergeCells(`J${sRow + 4}:M${sRow + 4}`);
       sheet.getCell(`J${sRow + 4}`).value = '• TB/BB';
       sheet.mergeCells(`N${sRow + 4}:U${sRow + 4}`);
-      sheet.getCell(`N${sRow + 4}`).value = `:  ${bbTbNormal} Normal | ${bbTbKurus} Kurus | ${bbTbGemuk} Gemuk`;
+      sheet.getCell(`N${sRow + 4}`).value = `:  ${bbTbSgKurus} Buruk | ${bbTbKurus} Kurang | ${bbTbNormal} Baik | ${bbTbGemuk} > +1 SD`;
 
       sheet.mergeCells(`V${sRow + 4}:X${sRow + 4}`);
       sheet.getCell(`V${sRow + 4}`).value = '• Pemberian Obat Cacing';
@@ -986,9 +942,12 @@ export const riwayatService = {
       const totalTdNormal = items.filter(i => (i.tekananDarahSistol || 0) > 0 && (i.tekananDarahSistol || 0) < 140 && (i.tekananDarahDiastol || 0) < 90).length;
 
       const totalDm = items.filter(i => (i.gulaDarahSewaktu || 0) >= 200).length;
-      const totalGdsNormal = items.filter(i => (i.gulaDarahSewaktu || 0) > 0 && (i.gulaDarahSewaktu || 0) < 200).length;
+      const totalGdsNormal = items.filter(i => Number(i.gulaDarahSewaktu) >= 70 && Number(i.gulaDarahSewaktu) < 140).length;
+      const low = items.filter(i => Number(i.gulaDarahSewaktu) > 0 && Number(i.gulaDarahSewaktu) < 70).length;
+      const repeat = items.filter(i => Number(i.gulaDarahSewaktu) >= 140 && Number(i.gulaDarahSewaktu) < 200).length;
 
-      const totalKolest = items.filter(i => (i.kolesterol || 0) >= 200).length;
+      const totalKolest = items.filter(i => Number(i.kolesterol) >= 240).length;
+      const borderline = items.filter(i => Number(i.kolesterol) >= 200 && Number(i.kolesterol) < 240).length;
       const totalKolestNormal = items.filter(i => (i.kolesterol || 0) > 0 && (i.kolesterol || 0) < 200).length;
 
       const totalAsamUrat = items.filter(i => (i.asamUrat || 0) >= 7).length;
@@ -1047,7 +1006,7 @@ export const riwayatService = {
       sheet.mergeCells(`I${sRow + 3}:L${sRow + 3}`);
       sheet.getCell(`I${sRow + 3}`).value = '• Gula Darah Sewaktu (GDS)';
       sheet.mergeCells(`M${sRow + 3}:Q${sRow + 3}`);
-      sheet.getCell(`M${sRow + 3}`).value = `:  ${totalGdsNormal} Normal | ${totalDm} Tinggi (>= 200 mg/dL)`;
+      sheet.getCell(`M${sRow + 3}`).value = `:  ${low} Rendah | ${totalGdsNormal} Normal | ${repeat} Ulang | ${totalDm} Tinggi`;
 
       // Row 3 Values
       sheet.mergeCells(`B${sRow + 4}:D${sRow + 4}`);
@@ -1058,7 +1017,7 @@ export const riwayatService = {
       sheet.mergeCells(`I${sRow + 4}:L${sRow + 4}`);
       sheet.getCell(`I${sRow + 4}`).value = '• Kolesterol Total';
       sheet.mergeCells(`M${sRow + 4}:Q${sRow + 4}`);
-      sheet.getCell(`M${sRow + 4}`).value = `:  ${totalKolestNormal} Normal (< 200) | ${totalKolest} Tinggi (>= 200 mg/dL)`;
+      sheet.getCell(`M${sRow + 4}`).value = `:  ${totalKolestNormal} Normal | ${borderline} Sedikit tinggi | ${totalKolest} Tinggi`;
 
       // Row 4 Values
       sheet.mergeCells(`B${sRow + 5}:D${sRow + 5}`);
@@ -1336,7 +1295,7 @@ export const riwayatService = {
         // Status Gizi Row 2 Sub-headers
         doc.text('BB/U', cBbU_SK, y + 12, { width: 48, align: 'center' });
         doc.text('TB/U', cTbU_SP, y + 12, { width: 48, align: 'center' });
-        doc.text('BB/TB', cBbTb_SK, y + 12, { width: 48, align: 'center' });
+        doc.text('BB/PB, BB/TB', cBbTb_SK, y + 12, { width: 48, align: 'center' });
 
         // Status Gizi Row 3 Sub-headers
         doc.fontSize(4.8);
@@ -1715,9 +1674,12 @@ export const riwayatService = {
       const totalTdNormal = lansiaItems.filter(i => (i.tekananDarahSistol || 0) > 0 && (i.tekananDarahSistol || 0) < 140 && (i.tekananDarahDiastol || 0) < 90).length;
 
       const totalDm = lansiaItems.filter(i => (i.gulaDarahSewaktu || 0) >= 200).length;
-      const totalGdsNormal = lansiaItems.filter(i => (i.gulaDarahSewaktu || 0) > 0 && (i.gulaDarahSewaktu || 0) < 200).length;
+      const totalGdsNormal = lansiaItems.filter(i => Number(i.gulaDarahSewaktu) >= 70 && Number(i.gulaDarahSewaktu) < 140).length;
+      const low = lansiaItems.filter(i => Number(i.gulaDarahSewaktu) > 0 && Number(i.gulaDarahSewaktu) < 70).length;
+      const repeat = lansiaItems.filter(i => Number(i.gulaDarahSewaktu) >= 140 && Number(i.gulaDarahSewaktu) < 200).length;
 
-      const totalKolest = lansiaItems.filter(i => (i.kolesterol || 0) >= 200).length;
+      const totalKolest = lansiaItems.filter(i => Number(i.kolesterol) >= 240).length;
+      const borderline = lansiaItems.filter(i => Number(i.kolesterol) >= 200 && Number(i.kolesterol) < 240).length;
       const totalKolestNormal = lansiaItems.filter(i => (i.kolesterol || 0) > 0 && (i.kolesterol || 0) < 200).length;
 
       const totalAsamUrat = lansiaItems.filter(i => (i.asamUrat || 0) >= 7).length;
@@ -1797,7 +1759,7 @@ export const riwayatService = {
 
         // Row 3: TB/BB
         doc.text('• TB/BB', col2LabelX, yPos + 58);
-        doc.text(`:  ${bbTbNormal} Normal | ${bbTbKurus} Kurus | ${bbTbGemuk} Gemuk`, col2ColonX, yPos + 58);
+        doc.text(`:  ${bbTbSgKurus} Buruk | ${bbTbKurus} Kurang | ${bbTbNormal} Baik | ${bbTbGemuk} > +1 SD`, col2ColonX, yPos + 58);
 
         // Row 4: Rekap Masalah Gizi
         doc.text('• Rekap Masalah Gizi', col2LabelX, yPos + 70);
@@ -1852,10 +1814,10 @@ export const riwayatService = {
         doc.text(`:  ${totalTdNormal} Normal  |  ${totalHt} Hipertensi (>= 140/90 mmHg)`, col2ColonX, yPos + 34);
 
         doc.text('• Gula Darah Sewaktu (GDS)', col2LabelX, yPos + 46);
-        doc.text(`:  ${totalGdsNormal} Normal  |  ${totalDm} Tinggi (>= 200 mg/dL)`, col2ColonX, yPos + 46);
+        doc.text(`:  ${low} Rendah | ${totalGdsNormal} Normal | ${repeat} Ulang | ${totalDm} Tinggi`, col2ColonX, yPos + 46);
 
         doc.text('• Kolesterol Total', col2LabelX, yPos + 58);
-        doc.text(`:  ${totalKolestNormal} Normal (< 200)  |  ${totalKolest} Tinggi (>= 200 mg/dL)`, col2ColonX, yPos + 58);
+        doc.text(`:  ${totalKolestNormal} Normal | ${borderline} Sedikit tinggi | ${totalKolest} Tinggi`, col2ColonX, yPos + 58);
 
         doc.text('• Asam Urat', col2LabelX, yPos + 70);
         doc.text(`:  ${totalAsamUratNormal} Normal (< 7)  |  ${totalAsamUrat} Tinggi (>= 7 mg/dL)`, col2ColonX, yPos + 70);
@@ -1913,7 +1875,7 @@ export const riwayatService = {
         doc.text(`:  ${totalHt} Hipertensi (>= 140/90) | ${totalDm} GDS >= 200`, col3ColonX, yPos + 58);
 
         doc.text('• Lansia: Kolesterol & Asam Urat', col3LabelX, yPos + 70);
-        doc.text(`:  ${totalKolest} Kolesterol >= 200 | ${totalAsamUrat} Asam Urat >= 7`, col3ColonX, yPos + 70);
+        doc.text(`:  ${totalKolest} Kolesterol >= 240 | ${totalAsamUrat} Asam Urat >= 7`, col3ColonX, yPos + 70);
       }
 
       doc.fillColor('#000000');

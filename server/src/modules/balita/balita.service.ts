@@ -1,3 +1,5 @@
+import { measuredExam } from '../../shared/utils/zScoreCalculator';
+import { childStatus, weightLimits } from '../../shared/utils/screening';
 import prisma from '../../shared/config/prisma';
 import { hitungStatusBbU, hitungStatusTbU, hitungStatusBbTb } from '../../shared/utils/zScoreCalculator';
 import { hitungUsiaBulan, kelompokUsiaBulan } from './balita.helper';
@@ -16,19 +18,6 @@ export const balitaService = {
     const where: any = {
       posyanduId,
       ...(search && { nama: { contains: search, mode: 'insensitive' } }),
-    };
-
-    // Helper memeriksa apakah balita memerlukan perhatian/tindak lanjut gizi
-    const checkPerluTindakLanjut = (latestExam?: any) => {
-      if (!latestExam) return false;
-      const bbu = String(latestExam.statusBbU || '').toUpperCase();
-      const tbu = String(latestExam.statusTbU || '').toUpperCase();
-      const bbtb = String(latestExam.statusBbTb || '').toUpperCase();
-      return (
-        tbu === 'SP' || tbu === 'P' ||
-        bbtb === 'SK' || bbtb === 'K' || bbtb === 'G' ||
-        bbu === 'SK' || bbu === 'K'
-      );
     };
 
     if (!kelompokUsia && (!tindakLanjut || tindakLanjut === 'semua')) {
@@ -50,7 +39,7 @@ export const balitaService = {
       const data = balitas.map((b) => {
         const usiaBulan = hitungUsiaBulan(b.tanggalLahir);
         const kelompok = kelompokUsiaBulan(usiaBulan);
-        return { ...b, usiaBulan, kelompokUsia: kelompok };
+        return { ...b, usiaBulan, kelompokUsia: kelompok, pemeriksaans: b.pemeriksaans.map(p => measuredExam(p, b)) };
       });
 
       const totalPages = Math.ceil(total / limit) || 1;
@@ -70,17 +59,17 @@ export const balitaService = {
         .map((b) => {
           const usiaBulan = hitungUsiaBulan(b.tanggalLahir);
           const kelompok = kelompokUsiaBulan(usiaBulan);
-          return { ...b, usiaBulan, kelompokUsia: kelompok };
+          return { ...b, usiaBulan, kelompokUsia: kelompok, pemeriksaans: b.pemeriksaans.map(p => measuredExam(p, b)) };
         })
         .filter((b) => {
           if (kelompokUsia && b.kelompokUsia !== kelompokUsia) return false;
           if (tindakLanjut && tindakLanjut !== 'semua') {
             const latestExam = b.pemeriksaans?.[0];
             if (tindakLanjut === 'perlu_tindak_lanjut') {
-              return checkPerluTindakLanjut(latestExam);
+              return latestExam && childStatus(latestExam, b.jenisKelamin) !== 'Normal';
             }
             if (tindakLanjut === 'normal') {
-              return Boolean(latestExam && !checkPerluTindakLanjut(latestExam));
+              return Boolean(latestExam && childStatus(latestExam, b.jenisKelamin) === 'Normal');
             }
             if (tindakLanjut === 'belum_periksa') {
               return !latestExam;
@@ -99,7 +88,7 @@ export const balitaService = {
 
 
   async findById(id: string, posyanduId: string) {
-    return prisma.balita.findFirst({
+    const child = await prisma.balita.findFirst({
       where: { id, posyanduId },
       include: {
         pemeriksaans: {
@@ -107,6 +96,7 @@ export const balitaService = {
         },
       },
     });
+    return child && { ...child, pemeriksaans: child.pemeriksaans.map(p => measuredExam(p, child)) };
   },
 
   async create(posyanduId: string, data: any) {
@@ -171,9 +161,12 @@ export const balitaService = {
 
     const usiaBulan = hitungUsiaBulan(balita.tanggalLahir, data.tanggalPeriksa);
 
+    if (!weightLimits(Number(data.tinggiBadan), balita.jenisKelamin, usiaBulan)) {
+      throw new RangeError('Di luar tabel Kemenkes. Periksa usia 0–60 bulan, PB 45–110 cm atau TB 65–120 cm sesuai usia.');
+    }
     const statusBbU = hitungStatusBbU(Number(data.beratBadan), usiaBulan, balita.jenisKelamin);
     const statusTbU = hitungStatusTbU(Number(data.tinggiBadan), usiaBulan, balita.jenisKelamin);
-    const statusBbTb = hitungStatusBbTb(Number(data.beratBadan), Number(data.tinggiBadan), balita.jenisKelamin);
+    const statusBbTb = hitungStatusBbTb(Number(data.beratBadan), Number(data.tinggiBadan), balita.jenisKelamin, usiaBulan);
 
     const periksaDate = new Date(data.tanggalPeriksa);
     const startOfMonth = new Date(Date.UTC(periksaDate.getUTCFullYear(), periksaDate.getUTCMonth(), 1));
@@ -227,9 +220,26 @@ export const balitaService = {
     // Verifikasi pemeriksaan ini milik posyandu yang benar (cegah IDOR)
     const existing = await prisma.pemeriksaanBalita.findFirst({
       where: { id, balita: { posyanduId } },
+      include: { balita: true },
     });
     if (!existing) throw new Error('Pemeriksaan tidak ditemukan atau akses ditolak');
-    const result = await prisma.pemeriksaanBalita.update({ where: { id }, data });
+    const { tanggalLahir, jenisKelamin } = existing.balita;
+    const date = data.tanggalPeriksa instanceof Date ? data.tanggalPeriksa : existing.tanggalPeriksa;
+    const usiaBulan = hitungUsiaBulan(tanggalLahir, date);
+    const bb = Number(data.beratBadan ?? existing.beratBadan);
+    const tb = Number(data.tinggiBadan ?? existing.tinggiBadan);
+    if (!weightLimits(tb, jenisKelamin, usiaBulan)) {
+      throw new RangeError('Di luar tabel Kemenkes. Periksa usia 0–60 bulan, PB 45–110 cm atau TB 65–120 cm sesuai usia.');
+    }
+    const result = await prisma.pemeriksaanBalita.update({
+      where: { id },
+      data: {
+        ...data, usiaBulan,
+        statusBbU: hitungStatusBbU(bb, usiaBulan, jenisKelamin),
+        statusTbU: hitungStatusTbU(tb, usiaBulan, jenisKelamin),
+        statusBbTb: hitungStatusBbTb(bb, tb, jenisKelamin, usiaBulan),
+      },
+    });
     cacheService.delByPattern(`dashboard:*:${posyanduId}*`).catch(() => {});
     return result;
   },

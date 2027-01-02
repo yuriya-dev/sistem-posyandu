@@ -34,7 +34,7 @@ import PageHelmet from "../../components/PageHelmet";
 import LansiaIcon from "../../components/LansiaIcon";
 import BalitaIcon from "../../components/BalitaIcon";
 import { useAuth } from "../../contexts/AuthContext";
-import { BBU_DATA, TBU_DATA, BBTB_DATA } from "../../lib/antropometriData";
+import { BBU_DATA, TBU_DATA, BBTB_DATA, BBPB_DATA, IMTU_DATA } from "../../lib/antropometriData";
 
 interface Guide {
   id: string;
@@ -65,7 +65,7 @@ export default function BantuanModule() {
   const [standardCategory, setStandardCategory] = useState<"balita" | "lansia">("balita");
 
   // State Tabel Balita (Permenkes 2/2020)
-  const [tableTab, setTableTab] = useState<"bbu" | "tbu" | "bbtb">("bbu");
+  const [tableTab, setTableTab] = useState<"bbu" | "tbu" | "bbtb" | "bbpb" | "imtu">("bbu");
   const [tableJk, setTableJk] = useState<"L" | "P">("L");
   const [tableSearch, setTableSearch] = useState("");
 
@@ -86,9 +86,9 @@ export default function BantuanModule() {
     { istilah: "Z-Score (Standar Deviasi)", arti: "Indikator baku WHO / Permenkes No. 2/2020 untuk menilai status gizi dan pertumbuhan anak dibanding standar anak sehat." },
     { istilah: "Kapsul Vitamin A", arti: "Diberikan serentak tiap Februari & Agustus. Kapsul biru (100.000 IU) untuk bayi 6-11 bulan, kapsul merah (200.000 IU) untuk balita 12-59 bulan." },
     { istilah: "Obat Cacing", arti: "Diberikan minimal 1 kali setahun untuk anak di atas 1 tahun untuk mencegah cacingan dan risiko anemia gizi." },
-    { istilah: "Hipertensi", arti: "Tekanan darah tinggi (sistol di atas 140 mmHg atau diastol di atas 90 mmHg)." },
+    { istilah: "Hipertensi", arti: "Tekanan darah tinggi (sistol ≥140 mmHg atau diastol ≥90 mmHg)." },
     { istilah: "Sistol & Diastol", arti: "Hasil tensi darah. Sistol adalah angka atas (saat jantung memompa), diastol adalah angka bawah (saat jantung relaksasi)." },
-    { istilah: "GDS (Gula Darah Sewaktu)", arti: "Pemeriksaan kadar glukosa darah sewaktu-waktu tanpa harus berpuasa (angka normal di bawah 140 mg/dL)." },
+    { istilah: "GDS (Gula Darah Sewaktu)", arti: "Pemeriksaan kadar glukosa darah sewaktu-waktu tanpa harus berpuasa (rentang skrining 70 hingga kurang dari 140 mg/dL)." },
     { istilah: "Indeks Barthel (AKS)", arti: "Instrumen penilaian fungsional untuk mengukur tingkat kemandirian lansia dalam aktivitas sehari-hari (Mandiri, Sebagian, Total)." },
   ];
 
@@ -116,7 +116,7 @@ export default function BantuanModule() {
       id: "faq4",
       category: "Lansia",
       question: "Berapa batas normal tensi darah dan gula darah pada lansia?",
-      answer: "Tekanan darah optimal lansia adalah di bawah 120/80 mmHg. Jika sistol 120-139 atau diastol 80-89 tergolong pra-hipertensi, dan ≥140/90 sudah hipertensi. Untuk Gula Darah Sewaktu (GDS), angka normal adalah < 140 mg/dL. Di atas 200 mg/dL perlu dirujuk ke Puskesmas."
+      answer: "Jika sistol ≥140 atau diastol ≥90 mmHg, ulangi pengukuran setelah 3–5 menit. GDS 140–199 mg/dL perlu diperiksa ulang pada hari yang sama. Untuk GDS <70 atau ≥200 mg/dL, segera hubungi tenaga kesehatan."
     },
     {
       id: "faq5",
@@ -292,15 +292,15 @@ export default function BantuanModule() {
         valNum: parseInt(umur, 10),
         sds
       })).filter(row => !tableSearch || row.label.toLowerCase().includes(tableSearch.toLowerCase()) || row.valNum.toString().includes(tableSearch));
-    } else if (tableTab === "tbu") {
-      const data = TBU_DATA[tableJk];
+    } else if (tableTab === "tbu" || tableTab === "imtu") {
+      const data = (tableTab === "imtu" ? IMTU_DATA : TBU_DATA)[tableJk];
       return Object.entries(data).map(([umur, sds]) => ({
         label: parseInt(umur, 10) <= 24 ? `${umur} Bulan (PB)` : `${umur} Bulan (TB)`,
         valNum: parseInt(umur, 10),
         sds
       })).filter(row => !tableSearch || row.label.toLowerCase().includes(tableSearch.toLowerCase()) || row.valNum.toString().includes(tableSearch));
     } else {
-      const data = BBTB_DATA[tableJk];
+      const data = (tableTab === "bbpb" ? BBPB_DATA : BBTB_DATA)[tableJk];
       return data.map(item => ({
         label: `${item.tb} cm`,
         valNum: item.tb,
@@ -483,11 +483,15 @@ export default function BantuanModule() {
                   <h3 className="font-extrabold text-sm text-saas-dark flex items-center gap-2">
                     Tabel Standar & Acuan Pemeriksaan
                     <span className="px-2 py-0.5 text-[10px] font-bold bg-teal-100 text-teal-800 rounded-md">
-                      Resmi Kemenkes RI
+                      Acuan Kemenkes RI
                     </span>
                   </h3>
                   <p className="text-xs text-saas-muted mt-0.5">
-                    Pedoman nilai baku untuk mempermudah kader dalam menilai status gizi anak dan kondisi kesehatan lansia.
+                    <a className="underline" href="https://jdih.kemkes.go.id/storage/documents/pdfs/2020permenkes002.pdf#page=14" target="_blank" rel="noreferrer">Permenkes 2/2020 · Tabel 1–14</a>
+                    {" · "}
+                    <a className="underline" href="https://jdih.kemkes.go.id/storage/documents/pdfs/2026kepmenkes084.pdf" target="_blank" rel="noreferrer">KMK 84/2026 · Skrining GDS</a>
+                    {" · "}
+                    <a className="underline" href="https://jdih.kemkes.go.id/common/dokumen/KMK%20No.%20HK.01.07-MENKES-2015-2023%20ttg%20Juknis%20Integrasi%20Pelayanan%20Kesehatan%20Primer-signed.pdf#page=106" target="_blank" rel="noreferrer">KMK 2015/2023 · Kolesterol</a>
                   </p>
                 </div>
               </div>
@@ -546,6 +550,16 @@ export default function BantuanModule() {
                       <Ruler className="w-3.5 h-3.5" /> PB / U & TB / U (Tinggi / Umur)
                     </button>
                     <button
+                      onClick={() => setTableTab("bbpb")}
+                      className={`px-3.5 py-2 rounded-input text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
+                        tableTab === "bbpb"
+                          ? "bg-teal-50 border border-teal-200 text-saas-primary font-black"
+                          : "bg-gray-50 border border-gray-100 text-saas-muted hover:bg-gray-100"
+                      }`}
+                    >
+                      <TableIcon className="w-3.5 h-3.5" /> BB/PB (0–24 bulan)
+                    </button>
+                    <button
                       onClick={() => setTableTab("bbtb")}
                       className={`px-3.5 py-2 rounded-input text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
                         tableTab === "bbtb"
@@ -553,7 +567,17 @@ export default function BantuanModule() {
                           : "bg-gray-50 border border-gray-100 text-saas-muted hover:bg-gray-100"
                       }`}
                     >
-                      <TableIcon className="w-3.5 h-3.5" /> BB / PB & BB / TB (Berat / Tinggi)
+                      <TableIcon className="w-3.5 h-3.5" /> BB/TB (25–60 bulan)
+                    </button>
+                    <button
+                      onClick={() => setTableTab("imtu")}
+                      className={`px-3.5 py-2 rounded-input text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
+                        tableTab === "imtu"
+                          ? "bg-teal-50 border border-teal-200 text-saas-primary font-black"
+                          : "bg-gray-50 border border-gray-100 text-saas-muted hover:bg-gray-100"
+                      }`}
+                    >
+                      <TableIcon className="w-3.5 h-3.5" /> IMT/U (kg/m²)
                     </button>
                   </div>
 
@@ -591,7 +615,7 @@ export default function BantuanModule() {
                     <div className="relative w-40">
                       <input
                         type="text"
-                        placeholder={tableTab === "bbtb" ? "Cari tinggi..." : "Cari umur..."}
+                        placeholder={(tableTab === "bbtb" || tableTab === "bbpb") ? "Cari tinggi..." : "Cari umur..."}
                         value={tableSearch}
                         onChange={(e) => setTableSearch(e.target.value)}
                         className="w-full pl-8 pr-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-input text-xs font-semibold focus:outline-none focus:border-saas-primary"
@@ -601,7 +625,12 @@ export default function BantuanModule() {
                   </div>
                 </div>
 
-                {/* Keterangan Kategori Kemenkes */}
+                <p className="text-xs text-saas-muted">
+                  Gunakan umur bulan penuh. Usia 0–24 bulan memakai panjang badan telentang (PB).
+                  Tambahkan 0,7 cm jika diukur berdiri. Usia 25–60 bulan memakai tinggi badan berdiri (TB).
+                  Kurangi 0,7 cm jika diukur telentang. Masukkan ukuran yang sudah dikoreksi.
+                  Nilai tabel dalam {tableTab === "tbu" ? "cm" : tableTab === "imtu" ? "kg/m²" : "kg"}.
+                </p>
                 <div className="p-3.5 bg-teal-50/50 border border-teal-100/70 rounded-xl text-xs space-y-1.5">
                   <p className="font-extrabold text-teal-900 flex items-center gap-1.5">
                     <InfoIcon className="w-4 h-4 text-teal-600 shrink-0" />
@@ -614,12 +643,12 @@ export default function BantuanModule() {
                   )}
                   {tableTab === "tbu" && (
                     <p className="text-teal-900 text-[11px] font-semibold leading-relaxed pl-5">
-                      • <strong>&lt; -3 SD</strong>: Sangat Pendek (Severely Stunted) | <strong>-3 SD s.d. &lt; -2 SD</strong>: Pendek (Stunted) | <strong>-2 SD s.d. +2 SD</strong>: Normal | <strong>&gt; +2 SD</strong>: Tinggi
+                      • <strong>&lt; -3 SD</strong>: Sangat Pendek (Severely Stunted) | <strong>-3 SD s.d. &lt; -2 SD</strong>: Pendek (Stunted) | <strong>-2 SD s.d. +3 SD</strong>: Normal | <strong>&gt; +3 SD</strong>: Tinggi
                     </p>
                   )}
-                  {tableTab === "bbtb" && (
+                  {["bbpb","bbtb","imtu"].includes(tableTab) && (
                     <p className="text-teal-900 text-[11px] font-semibold leading-relaxed pl-5">
-                      • <strong>&lt; -3 SD</strong>: Gizi Buruk (Severely Wasted) | <strong>-3 SD s.d. &lt; -2 SD</strong>: Gizi Kurang (Wasted) | <strong>-2 SD s.d. +1 SD</strong>: Gizi Baik (Normal) | <strong>&gt; +1 SD</strong>: Gizi Lebih / Obesitas
+                      • <strong>&lt; -3 SD</strong>: Gizi Buruk (Severely Wasted) | <strong>-3 SD s.d. &lt; -2 SD</strong>: Gizi Kurang (Wasted) | <strong>-2 SD s.d. +1 SD</strong>: Gizi Baik (Normal) | <strong>&gt; +1 hingga +2 SD</strong> Berisiko Gizi Lebih | &gt; +2 hingga +3 SD Gizi Lebih | &gt; +3 SD Obesitas
                     </p>
                   )}
                 </div>
@@ -629,7 +658,7 @@ export default function BantuanModule() {
                   <table className="w-full text-left text-xs">
                     <thead className="bg-gray-100 text-saas-dark font-extrabold sticky top-0 border-b border-gray-200 z-10">
                       <tr>
-                        <th className="py-2.5 px-4 bg-gray-100">{tableTab === "bbtb" ? "Panjang / Tinggi" : "Umur Balita"}</th>
+                        <th className="py-2.5 px-4 bg-gray-100">{(tableTab === "bbtb" || tableTab === "bbpb") ? "Panjang / Tinggi" : "Umur Balita"}</th>
                         <th className="py-2.5 px-3 text-red-700 bg-red-50/50">-3 SD</th>
                         <th className="py-2.5 px-3 text-orange-700 bg-orange-50/50">-2 SD</th>
                         <th className="py-2.5 px-3 text-yellow-700 bg-yellow-50/50">-1 SD</th>
@@ -819,7 +848,7 @@ export default function BantuanModule() {
                         Acuan Nilai Gula Darah Lansia (Kemenkes RI)
                       </p>
                       <p className="text-indigo-800 text-[11px] font-semibold mt-1">
-                        Pemeriksaan di Posyandu umumnya menggunakan tes Gula Darah Sewaktu (GDS) tanpa puasa.
+                        GDS diukur tanpa puasa. GDS di bawah 70 mg/dL tergolong rendah. Segera hubungi tenaga kesehatan. Satu nilai GDS tidak menetapkan diagnosis diabetes.
                       </p>
                     </div>
 
@@ -829,8 +858,8 @@ export default function BantuanModule() {
                           <tr>
                             <th className="py-2.5 px-4">Jenis Pemeriksaan</th>
                             <th className="py-2.5 px-3 text-emerald-700">Normal</th>
-                            <th className="py-2.5 px-3 text-amber-700">Pra-Diabetes (Waspada)</th>
-                            <th className="py-2.5 px-3 text-red-700">Diabetes (Tinggi)</th>
+                            <th className="py-2.5 px-3 text-amber-700">Periksa ulang</th>
+                            <th className="py-2.5 px-3 text-red-700">Tinggi</th>
                             <th className="py-2.5 px-4">Keterangan</th>
                           </tr>
                         </thead>
@@ -840,11 +869,11 @@ export default function BantuanModule() {
                               GDS (Gula Darah Sewaktu)
                               <span className="block text-[10px] text-saas-muted font-normal">Diperiksa kapan saja tanpa puasa</span>
                             </td>
-                            <td className="py-3 px-3 text-emerald-700 font-bold">&lt; 140 mg/dL</td>
+                            <td className="py-3 px-3 text-emerald-700 font-bold">70–&lt;140 mg/dL</td>
                             <td className="py-3 px-3 text-amber-700 font-bold">140 – 199 mg/dL</td>
                             <td className="py-3 px-3 text-red-700 font-bold">≥ 200 mg/dL</td>
                             <td className="py-3 px-4 text-[11px] text-saas-muted">
-                              Jika ≥ 200 mg/dL disertai sering haus/kencing, sarankan periksa lanjut ke dokter.
+                              Ulangi GDS 140–199 pada hari yang sama. Jika ≥200, segera hubungi tenaga kesehatan untuk evaluasi gejala, riwayat DM dan konfirmasi.
                             </td>
                           </tr>
                           <tr className="hover:bg-gray-50/60">

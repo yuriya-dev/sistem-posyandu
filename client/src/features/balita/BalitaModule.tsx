@@ -1,5 +1,6 @@
 "use client";
 
+import { childStatus } from '../../lib/screening';
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { ArrowLeft, AlertCircle } from "lucide-react";
@@ -112,9 +113,9 @@ export default function BalitaModule({ posyanduId, activePeriode, onNavigateToPe
                 pemeriksaan: (b.pemeriksaans ?? []).map((p) => ({
                   ...p,
                   tanggalPeriksa: typeof p.tanggalPeriksa === "string" ? p.tanggalPeriksa.split("T")[0] : new Date(p.tanggalPeriksa).toISOString().split("T")[0],
-                  statusBBU: (p as unknown as Record<string, string>).statusBbU as PemeriksaanBalita["statusBBU"] ?? "Normal",
-                  statusTBU: (p as unknown as Record<string, string>).statusTbU as PemeriksaanBalita["statusTBU"] ?? "Normal",
-                  statusBBTB: (p as unknown as Record<string, string>).statusBbTb as PemeriksaanBalita["statusBBTB"] ?? "Normal",
+                  statusBBU: hitungStatusBbU(Number(p.beratBadan), p.usiaBulan, b.jenisKelamin),
+                  statusTBU: hitungStatusTbU(Number(p.tinggiBadan), p.usiaBulan, b.jenisKelamin),
+                  statusBBTB: hitungStatusBbTb(Number(p.beratBadan), Number(p.tinggiBadan), b.jenisKelamin, p.usiaBulan),
                 })),
               };
               setDetailBalita(mappedSingle);
@@ -192,14 +193,7 @@ export default function BalitaModule({ posyanduId, activePeriode, onNavigateToPe
   const isPerluTindakLanjut = useCallback((b: Balita) => {
     const latestExam = b.pemeriksaan?.[0];
     if (!latestExam) return false;
-    const bbu = String(latestExam.statusBBU || "").toLowerCase();
-    const tbu = String(latestExam.statusTBU || "").toLowerCase();
-    const bbtb = String(latestExam.statusBBTB || "").toLowerCase();
-    return (
-      tbu.includes("pendek") || tbu === "sp" || tbu === "p" ||
-      bbtb.includes("kurus") || bbtb.includes("kurang") || bbtb.includes("buruk") || bbtb.includes("gemuk") || bbtb === "sk" || bbtb === "k" || bbtb === "g" ||
-      bbu.includes("kurang") || bbu === "sk" || bbu === "k"
-    );
+    return childStatus(latestExam, b.jenisKelamin) !== "Normal";
   }, []);
 
   // Fetch balita from API
@@ -248,9 +242,9 @@ export default function BalitaModule({ posyanduId, activePeriode, onNavigateToPe
             pemeriksaan: (b.pemeriksaans ?? []).map((p) => ({
               ...p,
               tanggalPeriksa: typeof p.tanggalPeriksa === "string" ? p.tanggalPeriksa.split("T")[0] : new Date(p.tanggalPeriksa).toISOString().split("T")[0],
-              statusBBU: (p as unknown as Record<string, string>).statusBbU as PemeriksaanBalita["statusBBU"] ?? "Normal",
-              statusTBU: (p as unknown as Record<string, string>).statusTbU as PemeriksaanBalita["statusTBU"] ?? "Normal",
-              statusBBTB: (p as unknown as Record<string, string>).statusBbTb as PemeriksaanBalita["statusBBTB"] ?? "Normal",
+              statusBBU: hitungStatusBbU(Number(p.beratBadan), p.usiaBulan, b.jenisKelamin),
+              statusTBU: hitungStatusTbU(Number(p.tinggiBadan), p.usiaBulan, b.jenisKelamin),
+              statusBBTB: hitungStatusBbTb(Number(p.beratBadan), Number(p.tinggiBadan), b.jenisKelamin, p.usiaBulan),
             })),
           }));
           setBalitas(mapped);
@@ -472,7 +466,7 @@ export default function BalitaModule({ posyanduId, activePeriode, onNavigateToPe
       setExamTBU(hitungStatusTbU(tb, usia, activeBalita.jenisKelamin));
     }
     if (!isNaN(bb) && bb > 0 && !isNaN(tb) && tb > 0) {
-      setExamBBTB(hitungStatusBbTb(bb, tb, activeBalita.jenisKelamin));
+      setExamBBTB(hitungStatusBbTb(bb, tb, activeBalita.jenisKelamin, usia));
     }
   }, [examBB, examTB, examDate, activeBalita]);
 
@@ -581,7 +575,7 @@ export default function BalitaModule({ posyanduId, activePeriode, onNavigateToPe
       const jk = activeBalita.jenisKelamin;
       setEditExamBBU(hitungStatusBbU(bb, age, jk));
       setEditExamTBU(hitungStatusTbU(tb, age, jk));
-      setEditExamBBTB(hitungStatusBbTb(bb, tb, jk));
+      setEditExamBBTB(hitungStatusBbTb(bb, tb, jk, age));
     }
   };
 
@@ -630,9 +624,9 @@ export default function BalitaModule({ posyanduId, activePeriode, onNavigateToPe
           ...res.data,
           pemeriksaan: (res.data.pemeriksaans ?? []).map((p) => ({
             ...p,
-            statusBBU: (p as unknown as Record<string, string>).statusBbU as PemeriksaanBalita["statusBBU"] ?? "Normal",
-            statusTBU: (p as unknown as Record<string, string>).statusTbU as PemeriksaanBalita["statusTBU"] ?? "Normal",
-            statusBBTB: (p as unknown as Record<string, string>).statusBbTb as PemeriksaanBalita["statusBBTB"] ?? "Normal",
+            statusBBU: hitungStatusBbU(Number(p.beratBadan), p.usiaBulan, res.data.jenisKelamin),
+            statusTBU: hitungStatusTbU(Number(p.tinggiBadan), p.usiaBulan, res.data.jenisKelamin),
+            statusBBTB: hitungStatusBbTb(Number(p.beratBadan), Number(p.tinggiBadan), res.data.jenisKelamin, p.usiaBulan),
           })),
         };
         setBalitas((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
@@ -688,9 +682,9 @@ export default function BalitaModule({ posyanduId, activePeriode, onNavigateToPe
           ...res.data,
           pemeriksaan: (res.data.pemeriksaans ?? []).map((p) => ({
             ...p,
-            statusBBU: (p as unknown as Record<string, string>).statusBbU as PemeriksaanBalita["statusBBU"] ?? "Normal",
-            statusTBU: (p as unknown as Record<string, string>).statusTbU as PemeriksaanBalita["statusTBU"] ?? "Normal",
-            statusBBTB: (p as unknown as Record<string, string>).statusBbTb as PemeriksaanBalita["statusBBTB"] ?? "Normal",
+            statusBBU: hitungStatusBbU(Number(p.beratBadan), p.usiaBulan, res.data.jenisKelamin),
+            statusTBU: hitungStatusTbU(Number(p.tinggiBadan), p.usiaBulan, res.data.jenisKelamin),
+            statusBBTB: hitungStatusBbTb(Number(p.beratBadan), Number(p.tinggiBadan), res.data.jenisKelamin, p.usiaBulan),
           })),
         };
         setBalitas((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
@@ -840,9 +834,9 @@ export default function BalitaModule({ posyanduId, activePeriode, onNavigateToPe
           ...res.data,
           pemeriksaan: (res.data.pemeriksaans ?? []).map((p) => ({
             ...p,
-            statusBBU: (p as unknown as Record<string, string>).statusBbU as PemeriksaanBalita["statusBBU"] ?? "Normal",
-            statusTBU: (p as unknown as Record<string, string>).statusTbU as PemeriksaanBalita["statusTBU"] ?? "Normal",
-            statusBBTB: (p as unknown as Record<string, string>).statusBbTb as PemeriksaanBalita["statusBBTB"] ?? "Normal",
+            statusBBU: hitungStatusBbU(Number(p.beratBadan), p.usiaBulan, res.data.jenisKelamin),
+            statusTBU: hitungStatusTbU(Number(p.tinggiBadan), p.usiaBulan, res.data.jenisKelamin),
+            statusBBTB: hitungStatusBbTb(Number(p.beratBadan), Number(p.tinggiBadan), res.data.jenisKelamin, p.usiaBulan),
           })),
         };
         setBalitas((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));

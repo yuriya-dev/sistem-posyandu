@@ -193,7 +193,7 @@ export default function PuskesmasPreviewModal({
                   <div>
                     <span className="text-gray-500 font-semibold block text-[10px] uppercase">Hipertensi / GDS &ge;200</span>
                     <strong className="text-base text-red-700">
-                      {rekapanLansia.kasusHipertensi} HT / {rekapanLansia.kasusDiabetes} DM
+                      {rekapanLansia.kasusHipertensi} HT / {rekapanLansia.kasusDiabetes} GDS ≥200
                     </strong>
                   </div>
                 </>

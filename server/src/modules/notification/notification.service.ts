@@ -1,3 +1,5 @@
+import { measuredExam } from '../../shared/utils/zScoreCalculator';
+import { adultStatus, childStatus } from '../../shared/utils/screening';
 import prisma from '../../shared/config/prisma';
 
 export interface AppNotification {
@@ -39,8 +41,8 @@ export const notificationService = {
         where: {
           balita: { posyanduId },
           OR: [
-            { statusBbU: { in: ['SK', 'K'] } },
-            { statusTbU: { in: ['SP', 'P'] } },
+            { statusBbU: { in: ['SK', 'K', 'L'] } },
+            { statusTbU: { in: ['SP', 'P', 'T'] } },
             { statusBbTb: { in: ['SK', 'K', 'G'] } },
           ],
         },
@@ -48,7 +50,7 @@ export const notificationService = {
         orderBy: { tanggalPeriksa: 'desc' },
         include: {
           balita: {
-            select: { id: true, nama: true, namaIbu: true },
+            select: { id: true, nama: true, namaIbu: true, tanggalLahir: true, jenisKelamin: true },
           },
         },
       }),
@@ -58,7 +60,9 @@ export const notificationService = {
           OR: [
             { tekananDarahSistol: { gte: 140 } },
             { tekananDarahDiastol: { gte: 90 } },
-            { gulaDarahSewaktu: { gte: 200 } },
+            { gulaDarahSewaktu: { gte: 140 } },
+            { gulaDarahSewaktu: { gt: 0, lt: 70 } },
+            { kolesterol: { gte: 200 } },
           ],
         },
         take: 20,
@@ -113,27 +117,13 @@ export const notificationService = {
       if (existingTitles.has(title)) continue;
       existingTitles.add(title);
 
-      const issues: string[] = [];
-      if (pem.statusBbU === 'SK' || pem.statusBbU === 'K') {
-        issues.push(`BB/U: ${pem.statusBbU === 'SK' ? 'Sangat Kurang' : 'Kurang'}`);
-      }
-      if (pem.statusTbU === 'SP' || pem.statusTbU === 'P') {
-        issues.push(`TB/U: ${pem.statusTbU === 'SP' ? 'Sangat Pendek (Stunting)' : 'Pendek'}`);
-      }
-      if (pem.statusBbTb === 'SK' || pem.statusBbTb === 'K' || pem.statusBbTb === 'G') {
-        const labelBbTb =
-          pem.statusBbTb === 'SK'
-            ? 'Gizi Buruk (Sangat Kurus)'
-            : pem.statusBbTb === 'K'
-              ? 'Gizi Kurang (Kurus)'
-              : 'Gizi Lebih (Gemuk)';
-        issues.push(`BB/TB: ${labelBbTb}`);
-      }
+      const status = childStatus(measuredExam(pem, pem.balita), pem.balita.jenisKelamin);
+      if (status === 'Normal') continue;
 
       toCreate.push({
         posyanduId,
         title,
-        message: `Usia ${pem.usiaBulan} bln (Ibu ${pem.balita.namaIbu || '-'}), periksa ${formatTanggalSingkat(pem.tanggalPeriksa)}. Status: ${issues.join(', ')}. Perlu tindak lanjut gizi.`,
+        message: `Usia ${pem.usiaBulan} bln (Ibu ${pem.balita.namaIbu || '-'}), periksa ${formatTanggalSingkat(pem.tanggalPeriksa)}. Status: ${status}. Perlu tindak lanjut gizi.`,
         type: 'DANGER',
         category: 'balita',
       });
@@ -150,18 +140,12 @@ export const notificationService = {
       if (existingTitles.has(title)) continue;
       existingTitles.add(title);
 
-      const issues: string[] = [];
-      if (pem.tekananDarahSistol >= 140 || pem.tekananDarahDiastol >= 90) {
-        issues.push(`TD: ${pem.tekananDarahSistol}/${pem.tekananDarahDiastol} mmHg (Hipertensi)`);
-      }
-      if (pem.gulaDarahSewaktu && Number(pem.gulaDarahSewaktu) >= 200) {
-        issues.push(`Gula Darah: ${pem.gulaDarahSewaktu} mg/dL (Tinggi)`);
-      }
+      const result = adultStatus(pem);
 
       toCreate.push({
         posyanduId,
         title,
-        message: `RT/RW ${pem.lansia.rtRw || '-'}, periksa ${formatTanggalSingkat(pem.tanggalPeriksa)}. Hasil: ${issues.join(' | ')}. Perlu rujukan/konsultasi.`,
+        message: `RT/RW ${pem.lansia.rtRw || '-'}, periksa ${formatTanggalSingkat(pem.tanggalPeriksa)}. Hasil: ${result.status}. ${result.message}`,
         type: 'WARNING',
         category: 'lansia',
       });

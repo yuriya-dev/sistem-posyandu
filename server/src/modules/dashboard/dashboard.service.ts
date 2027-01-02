@@ -1,5 +1,5 @@
 import prisma from '../../shared/config/prisma';
-import { hitungZScoreBBU, hitungZScoreTBU } from '../../shared/utils/zScoreCalculator';
+import { measuredExam, hitungZScoreBBU, hitungZScoreTBU } from '../../shared/utils/zScoreCalculator';
 import cacheService from '../../shared/services/cache.service';
 
 export const dashboardService = {
@@ -108,7 +108,7 @@ export const dashboardService = {
       where: { balita: { posyanduId } },
       include: {
         balita: {
-          select: { jenisKelamin: true },
+          select: { jenisKelamin: true, tanggalLahir: true },
         },
       },
       orderBy: { tanggalPeriksa: 'asc' },
@@ -179,7 +179,9 @@ export const dashboardService = {
       }
     }
 
-    for (const exam of examinations) {
+    for (const raw of examinations) {
+      const exam = measuredExam(raw, raw.balita);
+      if (exam.usiaBulan < 0 || exam.usiaBulan > 60) continue;
       const date = new Date(exam.tanggalPeriksa);
       const key = period === 'bulanan'
         ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`

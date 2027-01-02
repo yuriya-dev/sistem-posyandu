@@ -6,9 +6,9 @@ export interface PemeriksaanBalita {
   tinggiBadan: number; // cm
   lingkarKepala?: number; // cm
   lingkarLengan?: number; // cm
-  statusBBU: "Sangat Kurang" | "Kurang" | "Normal" | "Lebih";
-  statusTBU: "Sangat Pendek" | "Pendek" | "Normal" | "Tinggi";
-  statusBBTB: "Sangat Kurus" | "Kurus" | "Normal" | "Gemuk";
+  statusBBU: "Di luar tabel" | "Sangat Kurang" | "Kurang" | "Normal" | "Risiko BB Lebih";
+  statusTBU: "Di luar tabel" | "Sangat Pendek" | "Pendek" | "Normal" | "Tinggi";
+  statusBBTB: "Normal" | ReturnType<typeof import("../../lib/screening").gizi>;
   statusKms?: string;
   vitaminA: boolean;
   asiEksklusif?: boolean;

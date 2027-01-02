@@ -1,5 +1,6 @@
 "use client";
 
+import { gdsLabel } from '../../../lib/screening';
 import React, { useState, useEffect } from "react";
 import {
   ArrowLeft,
@@ -63,7 +64,7 @@ export interface LansiaDetailViewProps {
   setExamTindakan: (v: string) => void;
   examError: string;
   examWarning: string;
-  handleExamInputCheck: (sistolVal: string, gdsVal: string) => void;
+  handleExamInputCheck: (sistolVal: string, gdsVal: string, dia?: string) => void;
   handleAddExamSubmit: (e: React.FormEvent) => void;
   openEditExamModal: (exam: PemeriksaanLansia) => void;
   openDeleteExamModal: (examId: string) => void;
@@ -371,7 +372,11 @@ export default function LansiaDetailView({
                   placeholder="TD bawah, cth: 85"
                   value={examDiastol}
                   onKeyDown={(e) => { if (e.key === "-" || e.key === "e" || e.key === "E") e.preventDefault(); }}
-                  onChange={(e) => setExamDiastol(e.target.value.replace(/-/g, ""))}
+                  onChange={(e) => {
+                const val = e.target.value.replace(/-/g, "");
+                setExamDiastol(val);
+                handleExamInputCheck(examSistol, examGds, val);
+              }}
                   className="w-full p-2.5 bg-gray-50 border border-gray-150 rounded-input text-xs font-semibold focus:outline-none focus:border-saas-primary/50"
                 />
               </div>
@@ -612,7 +617,7 @@ export default function LansiaDetailView({
                     <td className="py-4 font-bold">
                       <span
                         className={`px-2 py-0.5 rounded-md text-[11px] ${
-                          exam.tekananDarahSistol >= 140
+                          exam.tekananDarahSistol >= 140 || exam.tekananDarahDiastol >= 90
                             ? "bg-trend-dangerBg text-trend-dangerText"
                             : "bg-trend-successBg text-trend-successText"
                         }`}
@@ -623,12 +628,12 @@ export default function LansiaDetailView({
                     <td className="py-4 font-bold">
                       <span
                         className={`px-2 py-0.5 rounded-md text-[11px] ${
-                          Number(exam.gulaDarahSewaktu) >= 200
+                          Number(exam.gulaDarahSewaktu) >= 140 || Number(exam.gulaDarahSewaktu) < 70
                             ? "bg-trend-dangerBg text-trend-dangerText"
                             : "bg-trend-successBg text-trend-successText"
                         }`}
                       >
-                        {exam.gulaDarahSewaktu} mg/dL
+                        {exam.gulaDarahSewaktu} mg/dL · {gdsLabel(Number(exam.gulaDarahSewaktu))}
                       </span>
                     </td>
                     <td className="py-4 font-semibold text-saas-dark">

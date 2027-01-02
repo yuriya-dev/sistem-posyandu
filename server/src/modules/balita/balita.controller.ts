@@ -169,6 +169,10 @@ export const createPemeriksaanBalita = async (req: Request, res: Response, next:
 
     res.status(201).json({ success: true, message: 'Pemeriksaan balita berhasil ditambahkan', data });
   } catch (err: unknown) {
+    if (err instanceof RangeError && err.message.startsWith('Di luar tabel')) {
+      res.status(422).json({ success: false, message: err.message });
+      return;
+    }
     if (err instanceof Error && err.message.includes('tidak ditemukan')) {
       res.status(404).json({ success: false, message: err.message });
       return;
@@ -190,6 +194,10 @@ export const updatePemeriksaanBalita = async (req: Request, res: Response, next:
 
     res.json({ success: true, message: 'Pemeriksaan balita berhasil diperbarui', data });
   } catch (err: unknown) {
+    if (err instanceof RangeError && err.message.startsWith('Di luar tabel')) {
+      res.status(422).json({ success: false, message: err.message });
+      return;
+    }
     if (err instanceof Error && (err.message.includes('tidak ditemukan') || err.message.includes('akses ditolak'))) {
       res.status(404).json({ success: false, message: err.message });
       return;

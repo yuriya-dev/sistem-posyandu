@@ -202,7 +202,7 @@ export default function LansiaLaporanView({
           {/* Kasus Diabetes / GDS Tinggi */}
           <div className="bg-white border border-gray-200/80 rounded-xl p-4 shadow-2xs hover:border-purple-300 transition-all flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-saas-muted uppercase tracking-wider">GDS Tinggi / DM</span>
+              <span className="text-[11px] font-bold text-saas-muted uppercase tracking-wider">GDS Tinggi</span>
               <div className="w-7 h-7 rounded-md bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100">
                 <Droplet className="w-4 h-4" />
               </div>
@@ -456,7 +456,10 @@ export default function LansiaLaporanView({
             <div className="space-y-2 text-xs">
               <div>
                 <div className="flex justify-between items-center mb-1">
-                  <span className="text-gray-600">GDS Target (&lt;140 mg/dL)</span>
+                  <span className="text-gray-600">GDS Rendah (&lt;70 mg/dL)</span><strong>{rekapanLansia?.statusGds.rendah || 0}</strong>
+                </div>
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-gray-600">GDS 70–&lt;140 mg/dL</span>
                   <span className="font-bold text-emerald-700">
                     {rekapanLansia?.statusGds.dalamTarget || 0}{" "}
                     <span className="text-[10px] font-normal text-gray-500">
@@ -474,7 +477,7 @@ export default function LansiaLaporanView({
 
               <div>
                 <div className="flex justify-between items-center mb-1">
-                  <span className="text-gray-600">GDS Pantau (140-199 mg/dL)</span>
+                  <span className="text-gray-600">GDS Periksa Ulang (140-199 mg/dL)</span>
                   <span className="font-bold text-amber-700">
                     {rekapanLansia?.statusGds.perluPantau || 0}{" "}
                     <span className="text-[10px] font-normal text-gray-500">
@@ -513,7 +516,7 @@ export default function LansiaLaporanView({
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-gray-600 font-medium">Kolesterol Total</span>
                 <span className="font-bold text-gray-900">
-                  Rata: {rekapanLansia?.rataRataKolesterol || 0} mg/dL{" "}
+                  {rekapanLansia?.statusKolesterol.sedikitTinggi || 0} Sedikit Tinggi · Rata: {rekapanLansia?.rataRataKolesterol || 0} mg/dL{" "}
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                     (rekapanLansia?.statusKolesterol.tinggi || 0) > 0 ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"
                   }`}>

@@ -104,7 +104,7 @@ export default function SessionLogsTable({
                     <td className="py-3.5">
                       <span
                         className={`px-2 py-0.5 rounded-md font-bold ${
-                          log.status.includes("Normal")
+                          log.statusType === "success"
                             ? "bg-trend-successBg text-trend-successText"
                             : "bg-trend-dangerBg text-trend-dangerText"
                         }`}

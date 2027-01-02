@@ -1,3 +1,4 @@
+import { bulanPenuh, gizi, hitungZScoreBBTB, childStatus } from '@/lib/screening';
 import { ItemRiwayat } from "@/lib/api";
 import { RekapanBalita, RekapanLansia, LansiaPerluPerhatian } from "../types";
 import {
@@ -46,7 +47,7 @@ export function calculateRekapanBalita(
       kasusWasting: 0,
       statusBbU: { normal: 0, kurang: 0, sangatKurang: 0, lebih: 0 },
       statusTbU: { normal: 0, pendek: 0, sangatPendek: 0, tinggi: 0 },
-      statusBbTb: { normal: 0, kurang: 0, sangatKurang: 0, lebih: 0 },
+      statusBbTb: { risiko: 0, obesitas: 0, normal: 0, kurang: 0, sangatKurang: 0, lebih: 0 },
       vitaminA: 0,
       imunisasiLengkap: 0,
       obatCacing: 0,
@@ -73,7 +74,7 @@ export function calculateRekapanBalita(
 
   const countsBbU = { normal: 0, kurang: 0, sangatKurang: 0, lebih: 0 };
   const countsTbU = { normal: 0, pendek: 0, sangatPendek: 0, tinggi: 0 };
-  const countsBbTb = { normal: 0, kurang: 0, sangatKurang: 0, lebih: 0 };
+  const countsBbTb = { risiko: 0, obesitas: 0, normal: 0, kurang: 0, sangatKurang: 0, lebih: 0 };
   let stuntingCount = 0;
   let wastingCount = 0;
 
@@ -82,11 +83,7 @@ export function calculateRekapanBalita(
     if (usiaBln < 0 && l.tanggalLahir) {
       const lahir = new Date(l.tanggalLahir);
       const periksa = l.tanggal ? new Date(l.tanggal) : new Date();
-      usiaBln = Math.max(
-        0,
-        (periksa.getFullYear() - lahir.getFullYear()) * 12 +
-          (periksa.getMonth() - lahir.getMonth())
-      );
+      usiaBln = bulanPenuh(lahir, periksa);
     }
 
     if (usiaBln >= 0) {
@@ -112,7 +109,7 @@ export function calculateRekapanBalita(
 
     const codeBbU = normalizeStatusBbUCode(rawBbU, l.beratBadan, usiaBln, l.jenisKelamin);
     const codeTbU = normalizeStatusTbUCode(rawTbU, l.tinggiBadan, usiaBln, l.jenisKelamin);
-    const codeBbTb = normalizeStatusBbTbCode(rawBbTb, l.beratBadan, l.tinggiBadan, l.jenisKelamin);
+    const codeBbTb = normalizeStatusBbTbCode(rawBbTb, l.beratBadan, l.tinggiBadan, l.jenisKelamin, usiaBln);
 
     // Hitung distribusi BB/U
     if (codeBbU === "N") countsBbU.normal++;
@@ -130,39 +127,22 @@ export function calculateRekapanBalita(
     if (codeBbTb === "N") countsBbTb.normal++;
     else if (codeBbTb === "K") countsBbTb.kurang++;
     else if (codeBbTb === "SK") countsBbTb.sangatKurang++;
-    else if (codeBbTb === "G") countsBbTb.lebih++;
+    else if (codeBbTb === "G") {
+      const label = gizi(hitungZScoreBBTB(Number(l.beratBadan), Number(l.tinggiBadan), l.jenisKelamin as "L" | "P", usiaBln));
+      if (label === "Berisiko Gizi Lebih") countsBbTb.risiko++;
+      if (label === "Gizi Lebih") countsBbTb.lebih++;
+      if (label === "Obesitas") countsBbTb.obesitas++;
+    }
 
     if (codeTbU === "P" || codeTbU === "SP") stuntingCount++;
     if (codeBbTb === "K" || codeBbTb === "SK") wastingCount++;
 
     // Cek indikator risiko / tindak lanjut
-    const masalah: string[] = [];
-    let saran = "Pemantauan rutin posyandu";
-
-    if (codeTbU === "SP") {
-      masalah.push("Sangat Pendek (Severe Stunting)");
-      saran = "Rujukan Puskesmas & PMT Pemulihan Tinggi Protein";
-    } else if (codeTbU === "P") {
-      masalah.push("Pendek (Stunting)");
-      saran = "Intervensi PMT Pemulihan & Konseling Sanitasi/Gizi";
-    }
-
-    if (codeBbTb === "SK") {
-      masalah.push("Gizi Buruk (Severe Wasting)");
-      saran = "Rujukan Segera ke Puskesmas / Rawat Inap";
-    } else if (codeBbTb === "K") {
-      masalah.push("Gizi Kurang (Wasting)");
-      if (saran === "Pemantauan rutin posyandu") saran = "PMT Pemulihan 90 Hari & Edukasi MP-ASI";
-    } else if (codeBbTb === "G") {
-      masalah.push("Berisiko Gizi Lebih / Gemuk");
-      if (saran === "Pemantauan rutin posyandu") saran = "Konseling Pola Makan Sehat & Aktivitas Fisik";
-    }
-
-    if (codeBbU === "SK") {
-      masalah.push("BB Sangat Kurang");
-    } else if (codeBbU === "K") {
-      masalah.push("BB Kurang");
-    }
+    const summary = childStatus({
+      beratBadan: l.beratBadan, tinggiBadan: l.tinggiBadan, usiaBulan: usiaBln,
+    }, l.jenisKelamin as "L" | "P");
+    const masalah = summary === "Normal" ? [] : summary.split(" · ");
+    const saran = "Konfirmasi pengukuran dan konsultasikan tren pertumbuhan dengan tenaga kesehatan.";
 
     if (masalah.length > 0) {
       const usiaDisplay = usiaBln >= 0 ? `${usiaBln} bln` : "-";
@@ -228,8 +208,8 @@ export function calculateRekapanLansia(
       statusTd: { normal: 0, prehipertensi: 0, hipertensi1: 0, hipertensi2: 0 },
       statusImt: { kurang: 0, normal: 0, berlebih: 0, obesitas: 0 },
       statusLingkarPerut: { normal: 0, berisiko: 0 },
-      statusGds: { dalamTarget: 0, perluPantau: 0, tinggi: 0 },
-      statusKolesterol: { normal: 0, tinggi: 0, diperiksa: 0 },
+      statusGds: { rendah: 0, dalamTarget: 0, perluPantau: 0, tinggi: 0 },
+      statusKolesterol: { sedikitTinggi: 0, normal: 0, tinggi: 0, diperiksa: 0 },
       statusAsamUrat: { normal: 0, tinggi: 0, diperiksa: 0 },
       rataRataBb: 0,
       rataRataTb: 0,
@@ -274,11 +254,11 @@ export function calculateRekapanLansia(
   let sumLp = 0;
   let countLp = 0;
 
-  const statusGds = { dalamTarget: 0, perluPantau: 0, tinggi: 0 };
+  const statusGds = { rendah: 0, dalamTarget: 0, perluPantau: 0, tinggi: 0 };
   let sumGds = 0;
   let countGds = 0;
 
-  const statusKolesterol = { normal: 0, tinggi: 0, diperiksa: 0 };
+  const statusKolesterol = { sedikitTinggi: 0, normal: 0, tinggi: 0, diperiksa: 0 };
   let sumKol = 0;
 
   const statusAsamUrat = { normal: 0, tinggi: 0, diperiksa: 0 };
@@ -336,7 +316,8 @@ export function calculateRekapanLansia(
     if (gds > 0) {
       sumGds += gds;
       countGds++;
-      if (gds < 140) statusGds.dalamTarget++;
+      if (gds < 70) statusGds.rendah++;
+      else if (gds < 140) statusGds.dalamTarget++;
       else if (gds < 200) statusGds.perluPantau++;
       else statusGds.tinggi++;
     }
@@ -345,7 +326,8 @@ export function calculateRekapanLansia(
       const kol = Number(log.kolesterol);
       statusKolesterol.diperiksa++;
       sumKol += kol;
-      if (kol >= 200) statusKolesterol.tinggi++;
+      if (kol >= 240) statusKolesterol.tinggi++;
+      else if (kol >= 200) statusKolesterol.sedikitTinggi++;
       else statusKolesterol.normal++;
     }
 
@@ -396,8 +378,9 @@ export function calculateRekapanLansia(
     if (isHt2) temuan.push(`TD: ${sistol}/${diastol} (HT Derajat 2)`);
     else if (isHt1) temuan.push(`TD: ${sistol}/${diastol} (HT Derajat 1)`);
 
-    if (isGdsTinggi) temuan.push(`GDS: ${gds} mg/dL (Tinggi)`);
-    else if (isGdsWaspada) temuan.push(`GDS: ${gds} mg/dL (Perlu Pantau)`);
+    if (gds > 0 && gds < 70) temuan.push("GDS Rendah");
+    else if (isGdsTinggi) temuan.push(`GDS: ${gds} mg/dL (Tinggi)`);
+    else if (isGdsWaspada) temuan.push(`GDS: ${gds} mg/dL (Periksa Ulang)`);
 
     if (isKolTinggi) temuan.push(`Kolesterol: ${kol} mg/dL`);
     if (isAuTinggi) temuan.push(`Asam Urat: ${au} mg/dL`);
@@ -415,8 +398,10 @@ export function calculateRekapanLansia(
     if (temuan.length > 0) {
       const key = log.pasienId || log.nik || log.nama;
       let saran = "Konseling Pola Hidup & Monitoring Berkala";
-      if (isHt2 || isGdsTinggi) {
+      if (isHt2 || isGdsTinggi || (gds > 0 && gds < 70)) {
         saran = "Segera Rujuk Puskesmas untuk Evaluasi Dokter";
+      } else if (isGdsWaspada) {
+        saran = "Ulangi GDS pada hari yang sama";
       } else if (isKolTinggi || isAuTinggi) {
         saran = "Pemeriksaan Lab Lanjutan & Diet Rendah Lemak/Purin";
       } else if (isHt1) {

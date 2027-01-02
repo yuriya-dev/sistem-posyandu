@@ -23,7 +23,7 @@ export interface LansiaExamFieldsProps {
   setExamKeluhan: (v: string) => void;
   examTindakan: string;
   setExamTindakan: (v: string) => void;
-  checkWarnings: (bb: string, sistol: string, gds: string) => void;
+  checkWarnings: (bb: string, sistol: string, gds: string, dia?: string) => void;
 }
 
 export default function LansiaExamFields({
@@ -119,7 +119,11 @@ export default function LansiaExamFields({
             onKeyDown={(e) => {
               if (e.key === "-" || e.key === "e" || e.key === "E") e.preventDefault();
             }}
-            onChange={(e) => setExamDiastol(e.target.value.replace(/-/g, ""))}
+            onChange={(e) => {
+                const val = e.target.value.replace(/-/g, "");
+                setExamDiastol(val);
+                checkWarnings(examBB, examSistol, examGds, val);
+              }}
             className="w-full p-2.5 bg-gray-50 border border-gray-150 rounded-input text-xs font-semibold focus:outline-none focus:border-saas-primary/50"
           />
         </div>
